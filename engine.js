@@ -20,8 +20,8 @@ let gameState = {
   discardMode: false,
   aiTimer: null,
   displayedLP: { player: 4000, opp: 4000 },
-  player: { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] },
-  opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] }
+  player: { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
+  opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
 };
 
 function getSideLabel(owner) {
@@ -93,23 +93,21 @@ function animateLP(owner, targetLP) {
     if (lpEl) lpEl.textContent = targetLP;
     return;
   }
-
   const bar = document.getElementById(owner + '-info-bar');
   const cls = targetLP < startLP ? 'lp-damage' : 'lp-heal';
   if (bar) bar.classList.add(cls);
   if (targetLP < startLP) triggerScreenShake();
 
+  let step = 0;
   const steps = 14;
-  let currentStep = 0;
-  const interval = setInterval(() => {
-    currentStep++;
-    const val = Math.round(startLP + ((targetLP - startLP) * (currentStep / steps)));
+  const timer = setInterval(() => {
+    step++;
+    const val = Math.round(startLP + ((targetLP - startLP) * (step / steps)));
     gameState.displayedLP[owner] = val;
     if (lpEl) lpEl.textContent = val;
-    if (currentStep % 2 === 0 && typeof playSound === 'function') playSound('lp_tick');
-
-    if (currentStep >= steps) {
-      clearInterval(interval);
+    if (step % 2 === 0 && typeof playSound === 'function') playSound('lp_tick');
+    if (step >= steps) {
+      clearInterval(timer);
       gameState.displayedLP[owner] = targetLP;
       if (lpEl) lpEl.textContent = targetLP;
       if (bar) bar.classList.remove(cls);
@@ -121,12 +119,6 @@ function setGameMode(mode) {
   gameState.mode = mode;
   document.getElementById('mode-pve').classList.toggle('active', mode === 'PVE');
   document.getElementById('mode-aivai').classList.toggle('active', mode === 'AIVAI');
-  initGame();
-}
-
-function setPlayerDeck(deckKey) {
-  gameState.playerDeckKey = deckKey;
-  gameState.oppDeckKey = deckKey === 'KAIBA' ? 'YUGI' : 'KAIBA';
   initGame();
 }
 
@@ -159,44 +151,39 @@ function initGame() {
     discardMode: false,
     aiTimer: null,
     displayedLP: { player: 4000, opp: 4000 },
-    player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] },
-    opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] }
+    player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
+    opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
   };
 
   document.getElementById('battle-log').innerHTML = '';
   closeModal();
 
-  if (document.getElementById('main-menu')?.style.display === 'none' && typeof startEgyptianBGM === 'function') {
+  const menuEl = document.getElementById('main-menu');
+  if (menuEl && menuEl.style.display === 'none' && typeof startEgyptianBGM === 'function') {
     startEgyptianBGM();
   }
 
-  // Regra Oficial: 5 cartas iniciais para cada duelista
   for (let i = 0; i < 5; i++) {
     drawCard('player', false);
     drawCard('opp', false);
   }
-
-  // Saque do Turno 1 (vai para 6 cartas)
   drawCard('player', true);
   gameState.phaseIndex = 1;
 
   logMsg('Mão inicial: 5 cartas + 1 saque por turno. Limite de 6 na End Phase.');
   renderAll();
-
-  if (gameState.mode === 'AIVAI') {
-    scheduleAI();
-  }
+  if (gameState.mode === 'AIVAI') scheduleAI();
 }
 
 function inspectZone(owner, zoneType) {
-  const labelOwner = getSideLabel(owner);
+  const label = getSideLabel(owner);
   if (zoneType === 'gy') {
     const list = gameState[owner].gy;
     const text = list.length ? list.map(c => '• ' + c.name).join('\n') : 'Nenhuma carta no Cemitério.';
-    openModal('Cemitério (' + labelOwner + ')', text, [{ label: 'Fechar', action: closeModal }]);
+    openModal('Cemitério (' + label + ')', text, [{ label: 'Fechar', action: closeModal }]);
   } else if (zoneType === 'extra') {
     const text = FUSION_MONSTERS.map(f => '• ' + f.name + ' (ATK ' + f.atk + ' / DEF ' + f.def + ')').join('\n');
-    openModal('Extra Deck 1999 (' + labelOwner + ')', text, [{ label: 'Fechar', action: closeModal }]);
+    openModal('Extra Deck 1999 (' + label + ')', text, [{ label: 'Fechar', action: closeModal }]);
   }
 }
 
@@ -204,8 +191,7 @@ function inspectSelectedMonster() {
   const idx = gameState.selectedFieldSlot;
   if (idx === null) return;
   const m = gameState.player.monsters[idx];
-  if (!m) return;
-  openModal(m.name, '', [{ label: 'Fechar', action: closeModal }], m);
+  if (m) openModal(m.name, '', [{ label: 'Fechar', action: closeModal }], m);
 }
 
 function drawCard(owner, announce = true) {
@@ -230,7 +216,7 @@ function checkDeckOut(owner) {
   openEndModal();
 }
 
-function getEffectiveStats(monster, owner) {
+function getEffectiveStats(monster) {
   let atk = monster.atk;
   let def = monster.def;
   const fs = gameState.fieldSpell;
@@ -243,9 +229,7 @@ function getEffectiveStats(monster, owner) {
 }
 
 function getTributeCount(level) {
-  if (level >= 7) return 2;
-  if (level >= 5) return 1;
-  return 0;
+  return level >= 7 ? 2 : (level >= 5 ? 1 : 0);
 }
 
 function cancelSelection() {
@@ -267,8 +251,7 @@ function onHandCardClick(index) {
     const discarded = gameState.player.hand.splice(index, 1)[0];
     gameState.player.gy.push(discarded);
     if (typeof playSound === 'function') playSound('draw');
-    logMsg('End Phase: Você descartou ' + discarded.name + ' para o Cemitério.');
-
+    logMsg('End Phase: Você descartou ' + discarded.name + '.');
     if (gameState.player.hand.length > 6) {
       openEndPhaseDiscardModal();
     } else {
@@ -280,70 +263,53 @@ function onHandCardClick(index) {
   }
 
   const phase = PHASES[gameState.phaseIndex];
-  const isMainPhase = (phase === 'MAIN 1' || phase === 'MAIN 2');
-
+  const isMain = (phase === 'MAIN 1' || phase === 'MAIN 2');
   cancelSelection();
   gameState.selectedHandIndex = index;
 
-  if (!isMainPhase) {
-    openModal(card.name, 'Você só pode jogar cartas na Main Phase.', [{ label: 'Fechar', action: closeModal }], card);
+  if (!isMain) {
+    openModal(card.name, 'Só pode jogar cartas na Main Phase.', [{ label: 'Fechar', action: closeModal }], card);
     return;
   }
 
   if (card.type === 'monster') {
     const req = getTributeCount(card.level);
-    const availableTributes = gameState.player.monsters.filter(m => m !== null).length;
-    const emptySlot = gameState.player.monsters.findIndex(m => m === null);
-
-    const buttons = [];
+    const avail = gameState.player.monsters.filter(Boolean).length;
+    const empty = gameState.player.monsters.findIndex(m => m === null);
+    const btns = [];
     if (gameState.normalSummonUsed) {
-      buttons.push({ label: 'Invocação Normal já usada neste turno', action: closeModal });
-    } else if (req > 0 && availableTributes < req) {
-      buttons.push({ label: 'Requer ' + req + ' Tributo(s) no campo', action: closeModal });
-    } else if (emptySlot === -1 && req === 0) {
-      buttons.push({ label: 'Campo de Monstros cheio', action: closeModal });
+      btns.push({ label: 'Invocação Normal já usada', action: closeModal });
+    } else if (req > 0 && avail < req) {
+      btns.push({ label: 'Requer ' + req + ' Tributo(s)', action: closeModal });
+    } else if (empty === -1 && req === 0) {
+      btns.push({ label: 'Campo cheio', action: closeModal });
     } else {
-      buttons.push({ label: 'Invocar em Ataque (ATK)', action: () => beginMonsterSummon(index, 'ATK', false) });
-      buttons.push({ label: 'Baixar em Defesa (DEF)', action: () => beginMonsterSummon(index, 'DEF', true) });
+      btns.push({ label: 'Invocar em Ataque (ATK)', action: () => beginMonsterSummon(index, 'ATK', false) });
+      btns.push({ label: 'Baixar em Defesa (DEF)', action: () => beginMonsterSummon(index, 'DEF', true) });
     }
-    buttons.push({ label: 'Cancelar', action: closeModal });
-
-    openModal(card.name, '', buttons, card);
+    btns.push({ label: 'Cancelar', action: closeModal });
+    openModal(card.name, '', btns, card);
   } else if (card.type === 'spell') {
-    openModal(
-      card.name,
-      '',
-      [
-        { label: 'Ativar Magia', action: () => { closeModal(); activateSpell('player', index); } },
-        { label: 'Baixar no Campo', action: () => { closeModal(); setSpellOrTrap('player', index); } },
-        { label: 'Cancelar', action: closeModal }
-      ],
-      card
-    );
+    openModal(card.name, '', [
+      { label: 'Ativar Magia', action: () => { closeModal(); activateSpell('player', index); } },
+      { label: 'Baixar no Campo', action: () => { closeModal(); setSpellOrTrap('player', index); } },
+      { label: 'Cancelar', action: closeModal }
+    ], card);
   } else if (card.type === 'trap') {
-    openModal(
-      card.name,
-      '',
-      [
-        { label: 'Baixar Armadilha', action: () => { closeModal(); setSpellOrTrap('player', index); } },
-        { label: 'Cancelar', action: closeModal }
-      ],
-      card
-    );
+    openModal(card.name, '', [
+      { label: 'Baixar Armadilha', action: () => { closeModal(); setSpellOrTrap('player', index); } },
+      { label: 'Cancelar', action: closeModal }
+    ], card);
   }
 }
 
 function openEndPhaseDiscardModal() {
   const excess = gameState.player.hand.length - 6;
-  const buttons = gameState.player.hand.map((c, idx) => ({
+  const btns = gameState.player.hand.map((c, idx) => ({
     label: 'Descartar: ' + c.name + (c.type === 'monster' ? ' (' + c.atk + '/' + c.def + ')' : ''),
     action: () => onHandCardClick(idx)
   }));
-  openModal(
-    'End Phase — Limite de 6 Cartas',
-    'Você tem ' + gameState.player.hand.length + ' cartas na mão. Escolha ' + excess + ' carta(s) para descartar ao Cemitério:',
-    buttons
-  );
+  openModal('End Phase — Limite 6 Cartas', 'Descarte ' + excess + ' carta(s) excedente(s):', btns);
   renderAll();
 }
 
@@ -351,77 +317,51 @@ function beginMonsterSummon(handIndex, pos, faceDown) {
   closeModal();
   const card = gameState.player.hand[handIndex];
   const req = getTributeCount(card.level);
-
   if (req === 0) {
     summonMonster('player', handIndex, pos, faceDown, []);
   } else {
     gameState.tributeRequired = req;
     gameState.tributeSelected = [];
     gameState.pendingSummonCard = { handIndex, pos, faceDown };
-    logMsg('Selecione ' + req + ' monstro(s) seu(s) para tributar e clique em "TRIBUTAR".');
+    logMsg('Selecione ' + req + ' monstro(s) e clique em TRIBUTAR.');
     renderAll();
   }
 }
 
 function confirmTributeSummon() {
-  const pending = gameState.pendingSummonCard;
-  if (!pending) return;
-  if (gameState.tributeSelected.length !== gameState.tributeRequired) {
-    logMsg('Selecione exatamente ' + gameState.tributeRequired + ' tributo(s).');
-    return;
-  }
-  summonMonster('player', pending.handIndex, pending.pos, pending.faceDown, [...gameState.tributeSelected]);
+  const p = gameState.pendingSummonCard;
+  if (!p || gameState.tributeSelected.length !== gameState.tributeRequired) return;
+  summonMonster('player', p.handIndex, p.pos, p.faceDown, [...gameState.tributeSelected]);
 }
 
 function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
   const side = gameState[owner];
   const card = side.hand[handIndex];
   if (!card) return;
-
-  tributeSlots.forEach(slotIdx => {
-    const trib = side.monsters[slotIdx];
-    if (trib) {
-      side.gy.push(trib);
-      side.monsters[slotIdx] = null;
+  tributeSlots.forEach(s => {
+    if (side.monsters[s]) {
+      side.gy.push(side.monsters[s]);
+      side.monsters[s] = null;
     }
   });
-
-  const targetSlot = side.monsters.findIndex(m => m === null);
-  if (targetSlot === -1) return;
-
+  const slot = side.monsters.findIndex(m => m === null);
+  if (slot === -1) return;
   side.hand.splice(handIndex, 1);
-  side.monsters[targetSlot] = {
-    ...card,
-    pos,
-    faceDown,
-    hasAttacked: false,
-    canChangePos: false
-  };
-
-  if (owner === gameState.turnOwner) {
-    gameState.normalSummonUsed = true;
-  }
-
+  side.monsters[slot] = { ...card, pos, faceDown, hasAttacked: false, canChangePos: false };
+  if (owner === gameState.turnOwner) gameState.normalSummonUsed = true;
   if (typeof playSound === 'function') playSound('summon');
-  const tribText = tributeSlots.length ? ' (tributando ' + tributeSlots.length + ')' : '';
-  const who = getSideLabel(owner);
-  const actionWord = faceDown ? 'baixou' : 'invocou';
-  const cardLabel = faceDown ? 'um monstro' : card.name;
-  logMsg(who + ' ' + actionWord + ' ' + cardLabel + ' em ' + pos + tribText + '.');
+  logMsg(getSideLabel(owner) + (faceDown ? ' baixou um monstro' : ' invocou ' + card.name) + ' em ' + pos + '.');
   cancelSelection();
 }
 
 function setSpellOrTrap(owner, handIndex) {
   const side = gameState[owner];
-  const slotIdx = side.st.findIndex(s => s === null);
-  if (slotIdx === -1) {
-    logMsg('Zona de Magias/Armadilhas cheia.');
-    return;
-  }
+  const slot = side.st.findIndex(s => s === null);
+  if (slot === -1) return;
   const card = side.hand.splice(handIndex, 1)[0];
-  side.st[slotIdx] = { ...card, setTurn: gameState.turn };
+  side.st[slot] = { ...card, setTurn: gameState.turn };
   if (typeof playSound === 'function') playSound('draw');
-  logMsg(getSideLabel(owner) + ' baixou uma carta em Magia/Armadilha.');
+  logMsg(getSideLabel(owner) + ' baixou uma carta Mágica/Armadilha.');
   cancelSelection();
 }
 
@@ -433,32 +373,29 @@ function activateSpell(owner, handIndex) {
   if (!card) return;
 
   if (card.effect === 'fusion_summon') {
-    const fieldMonsters = side.monsters.map((m, i) => m ? i : -1).filter(i => i !== -1);
-    if (fieldMonsters.length < 2) {
-      logMsg('Precisa de pelo menos 2 monstros no seu campo para ativar Polimerização!');
+    const mons = side.monsters.map((m, i) => m ? i : -1).filter(i => i !== -1);
+    if (mons.length < 2) {
+      logMsg('Precisa de 2 monstros no campo para Polimerização!');
       return;
     }
     side.hand.splice(handIndex, 1);
     side.gy.push(card);
-
     for (let k = 0; k < 2; k++) {
-      const idx = fieldMonsters[k];
-      side.gy.push(side.monsters[idx]);
-      side.monsters[idx] = null;
+      side.gy.push(side.monsters[mons[k]]);
+      side.monsters[mons[k]] = null;
     }
-
-    const fusionTemplate = FUSION_MONSTERS[Math.floor(Math.random() * FUSION_MONSTERS.length)];
-    const emptySlot = side.monsters.findIndex(m => m === null);
-    side.monsters[emptySlot] = {
-      ...fusionTemplate,
-      uid: fusionTemplate.id + '_' + Math.random().toString(36).substr(2, 5),
+    const tpl = FUSION_MONSTERS[Math.floor(Math.random() * FUSION_MONSTERS.length)];
+    const empty = side.monsters.findIndex(m => m === null);
+    side.monsters[empty] = {
+      ...tpl,
+      uid: tpl.id + '_' + Date.now(),
       pos: 'ATK',
       faceDown: false,
       hasAttacked: false,
       canChangePos: false
     };
     if (typeof playSound === 'function') playSound('fusion');
-    logMsg('INVOCAÇÃO-FUSÃO! ' + getSideLabel(owner) + ' invocou ' + fusionTemplate.name + ' (ATK ' + fusionTemplate.atk + ')!');
+    logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + tpl.name + '!');
     cancelSelection();
     return;
   }
@@ -468,34 +405,32 @@ function activateSpell(owner, handIndex) {
   logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
 
   if (card.effect === 'destroy_all') {
-    [side, oppSide].forEach(s => {
-      s.monsters.forEach((m, i) => { if (m) { s.gy.push(m); s.monsters[i] = null; } });
-    });
+    [side, oppSide].forEach(s => s.monsters.forEach((m, i) => {
+      if (m) { s.gy.push(m); s.monsters[i] = null; }
+    }));
     if (typeof playSound === 'function') playSound('destroy');
-    logMsg('Todos os monstros no campo foram destruídos!');
     side.gy.push(card);
   } else if (card.effect === 'destroy_opp_monsters') {
-    oppSide.monsters.forEach((m, i) => { if (m) { oppSide.gy.push(m); oppSide.monsters[i] = null; } });
+    oppSide.monsters.forEach((m, i) => {
+      if (m) { oppSide.gy.push(m); oppSide.monsters[i] = null; }
+    });
     if (typeof playSound === 'function') playSound('destroy');
-    logMsg('Raigeki fulminou todos os monstros de ' + getSideLabel(oppOwner) + '!');
     side.gy.push(card);
   } else if (card.effect === 'destroy_lowest') {
-    let lowestIdx = -1;
-    let lowestAtk = Infinity;
+    let lowIdx = -1;
+    let lowAtk = Infinity;
     oppSide.monsters.forEach((m, i) => {
       if (m && !m.faceDown) {
-        const st = getEffectiveStats(m, oppOwner);
-        if (st.atk < lowestAtk) { lowestAtk = st.atk; lowestIdx = i; }
+        const st = getEffectiveStats(m);
+        if (st.atk < lowAtk) { lowAtk = st.atk; lowIdx = i; }
       }
     });
-    if (lowestIdx !== -1) {
-      const target = oppSide.monsters[lowestIdx];
-      oppSide.gy.push(target);
-      oppSide.monsters[lowestIdx] = null;
+    if (lowIdx !== -1) {
+      const t = oppSide.monsters[lowIdx];
+      oppSide.gy.push(t);
+      oppSide.monsters[lowIdx] = null;
       if (typeof playSound === 'function') playSound('destroy');
-      logMsg('Fissura destruiu ' + target.name + '!');
-    } else {
-      logMsg('Nenhum monstro virado para cima encontrado.');
+      logMsg('Fissura destruiu ' + t.name + '!');
     }
     side.gy.push(card);
   } else if (card.effect === 'draw_2') {
@@ -504,15 +439,12 @@ function activateSpell(owner, handIndex) {
     side.gy.push(card);
   } else if (card.effect === 'heal_1000') {
     side.lp += 1000;
-    logMsg(getSideLabel(owner) + ' recuperou 1000 LP!');
     side.gy.push(card);
   } else if (card.subType === 'field') {
     if (gameState.fieldSpell) {
-      const prevOwner = gameState.fieldSpell.owner;
-      gameState[prevOwner].gy.push(gameState.fieldSpell.card);
+      gameState[gameState.fieldSpell.owner].gy.push(gameState.fieldSpell.card);
     }
     gameState.fieldSpell = { card, owner };
-    logMsg('Projeção holográfica alterada para ' + card.name + '!');
   }
 
   cancelSelection();
@@ -521,96 +453,74 @@ function activateSpell(owner, handIndex) {
 
 function onMonsterSlotClick(owner, slotIdx) {
   if (gameState.winner || gameState.discardMode) return;
-
   if (owner === 'player' && gameState.tributeRequired > 0 && gameState.player.monsters[slotIdx]) {
-    const posInArr = gameState.tributeSelected.indexOf(slotIdx);
-    if (posInArr >= 0) {
-      gameState.tributeSelected.splice(posInArr, 1);
-    } else if (gameState.tributeSelected.length < gameState.tributeRequired) {
-      gameState.tributeSelected.push(slotIdx);
-    }
+    const pos = gameState.tributeSelected.indexOf(slotIdx);
+    if (pos >= 0) gameState.tributeSelected.splice(pos, 1);
+    else if (gameState.tributeSelected.length < gameState.tributeRequired) gameState.tributeSelected.push(slotIdx);
     renderAll();
     return;
   }
-
   if (gameState.attackTargetMode && owner !== gameState.turnOwner) {
-    const attackerSlot = gameState.selectedFieldSlot;
-    if (attackerSlot !== null) {
-      resolveAttack(gameState.turnOwner, attackerSlot, owner, slotIdx);
+    if (gameState.selectedFieldSlot !== null) {
+      resolveAttack(gameState.turnOwner, gameState.selectedFieldSlot, owner, slotIdx);
     }
     return;
   }
-
   if (owner === 'opp' && !gameState.attackTargetMode) {
     const oppM = gameState.opp.monsters[slotIdx];
-    if (oppM && !oppM.faceDown) {
-      openModal(oppM.name, '', [{ label: 'Fechar', action: closeModal }], oppM);
-    }
+    if (oppM && !oppM.faceDown) openModal(oppM.name, '', [{ label: 'Fechar', action: closeModal }], oppM);
     return;
   }
-
   if (owner === 'player' && gameState.turnOwner === 'player' && !isAITurn()) {
-    const monster = gameState.player.monsters[slotIdx];
-    if (!monster) return;
-
+    const m = gameState.player.monsters[slotIdx];
+    if (!m) return;
     const phase = PHASES[gameState.phaseIndex];
     gameState.selectedFieldSlot = slotIdx;
-    gameState.attackTargetMode = (phase === 'BATTLE' && !monster.faceDown && monster.pos === 'ATK' && !monster.hasAttacked);
+    gameState.attackTargetMode = (phase === 'BATTLE' && !m.faceDown && m.pos === 'ATK' && !m.hasAttacked);
     renderAll();
   }
 }
 
 function executeDirectAttack() {
-  const attackerSlot = gameState.selectedFieldSlot;
-  if (attackerSlot === null) return;
-  resolveAttack(gameState.turnOwner, attackerSlot, null, null);
+  if (gameState.selectedFieldSlot !== null) {
+    resolveAttack(gameState.turnOwner, gameState.selectedFieldSlot, null, null);
+  }
 }
 
-function triggerTrapOnAttack(defenderOwner, attackerOwner, attackerSlot) {
-  const defSide = gameState[defenderOwner];
-  const atkSide = gameState[attackerOwner];
-  const attacker = atkSide.monsters[attackerSlot];
+function triggerTrapOnAttack(defOwner, atkOwner, atkSlot) {
+  const defSide = gameState[defOwner];
+  const atkSide = gameState[atkOwner];
+  const attacker = atkSide.monsters[atkSlot];
   if (!attacker) return false;
-
   const trapIdx = defSide.st.findIndex(s => s && s.type === 'trap' && s.setTurn < gameState.turn);
   if (trapIdx === -1) return false;
-
   const trap = defSide.st[trapIdx];
-  const stats = getEffectiveStats(attacker, attackerOwner);
-
+  const stats = getEffectiveStats(attacker);
   if (trap.effect === 'trap_hole' && stats.atk < 1000) return false;
 
   defSide.st[trapIdx] = null;
   defSide.gy.push(trap);
   if (typeof playSound === 'function') playSound('trap');
-  logMsg('ARMADILHA ATIVADA: ' + trap.name + '!');
+  logMsg('ARMADILHA: ' + trap.name + '!');
 
   if (trap.effect === 'trap_hole') {
     atkSide.gy.push(attacker);
-    atkSide.monsters[attackerSlot] = null;
+    atkSide.monsters[atkSlot] = null;
     if (typeof playSound === 'function') playSound('destroy');
-    logMsg('Buraco Armadilha destruiu ' + attacker.name + '!');
     return true;
   }
-
   if (trap.effect === 'mirror_force') {
     atkSide.monsters.forEach((m, i) => {
-      if (m && m.pos === 'ATK') {
-        atkSide.gy.push(m);
-        atkSide.monsters[i] = null;
-      }
+      if (m && m.pos === 'ATK') { atkSide.gy.push(m); atkSide.monsters[i] = null; }
     });
     if (typeof playSound === 'function') playSound('destroy');
-    logMsg('Todos os monstros em Ataque do atacante foram destruídos!');
     return true;
   }
-
   if (trap.effect === 'magic_cylinder') {
     atkSide.lp = Math.max(0, atkSide.lp - stats.atk);
-    logMsg('Ataque negado! ' + getSideLabel(attackerOwner) + ' sofreu ' + stats.atk + ' de dano!');
+    logMsg('Cilindro Mágico causou ' + stats.atk + ' de dano!');
     return true;
   }
-
   return false;
 }
 
@@ -618,26 +528,21 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
   const atkSide = gameState[atkOwner];
   const attacker = atkSide.monsters[atkSlot];
   if (!attacker || attacker.hasAttacked || attacker.faceDown || attacker.pos !== 'ATK') return;
-
   attacker.hasAttacked = true;
-  const defenderSideOwner = atkOwner === 'player' ? 'opp' : 'player';
+  const defSideOwner = atkOwner === 'player' ? 'opp' : 'player';
 
-  const negated = triggerTrapOnAttack(defenderSideOwner, atkOwner, atkSlot);
-  if (!negated) {
+  if (!triggerTrapOnAttack(defSideOwner, atkOwner, atkSlot)) {
     if (typeof playSound === 'function') playSound('attack');
-    const atkStats = getEffectiveStats(attacker, atkOwner);
-
+    const atkStats = getEffectiveStats(attacker);
     if (defSlot === null) {
-      gameState[defenderSideOwner].lp = Math.max(0, gameState[defenderSideOwner].lp - atkStats.atk);
-      logMsg(attacker.name + ' atacou diretamente causando ' + atkStats.atk + ' de dano!');
+      gameState[defSideOwner].lp = Math.max(0, gameState[defSideOwner].lp - atkStats.atk);
+      logMsg(attacker.name + ' atacou diretamente (-' + atkStats.atk + ' LP)!');
     } else {
-      const defSide = gameState[defenderSideOwner];
+      const defSide = gameState[defSideOwner];
       const defender = defSide.monsters[defSlot];
       if (!defender) return;
-
       defender.faceDown = false;
-      const defStats = getEffectiveStats(defender, defenderSideOwner);
-
+      const defStats = getEffectiveStats(defender);
       if (defender.pos === 'ATK') {
         if (atkStats.atk > defStats.atk) {
           const diff = atkStats.atk - defStats.atk;
@@ -654,10 +559,12 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
           if (typeof playSound === 'function') playSound('destroy');
           logMsg(defender.name + ' repeliu ' + attacker.name + ' (-' + diff + ' LP)!');
         } else {
-          defSide.gy.push(defender); defSide.monsters[defSlot] = null;
-          atkSide.gy.push(attacker); atkSide.monsters[atkSlot] = null;
+          defSide.gy.push(defender);
+          defSide.monsters[defSlot] = null;
+          atkSide.gy.push(attacker);
+          atkSide.monsters[atkSlot] = null;
           if (typeof playSound === 'function') playSound('destroy');
-          logMsg('Ambos os monstros foram destruídos em batalha!');
+          logMsg('Empate em ATK: ambos destruídos!');
         }
       } else {
         if (atkStats.atk > defStats.def) {
@@ -668,14 +575,13 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
         } else if (atkStats.atk < defStats.def) {
           const diff = defStats.def - atkStats.atk;
           atkSide.lp = Math.max(0, atkSide.lp - diff);
-          logMsg('Defesa sólida! ' + getSideLabel(atkOwner) + ' sofreu ' + diff + ' de dano.');
+          logMsg('Defesa bloqueou! -' + diff + ' LP no atacante.');
         } else {
-          logMsg('Empate na defesa! Nenhum monstro destruído.');
+          logMsg('Empate na defesa!');
         }
       }
     }
   }
-
   cancelSelection();
   checkLPWin();
 }
@@ -688,7 +594,6 @@ function changeMonsterPosition() {
   m.pos = m.pos === 'ATK' ? 'DEF' : 'ATK';
   m.canChangePos = true;
   if (typeof playSound === 'function') playSound('draw');
-  logMsg(m.name + ' mudou para ' + m.pos + '.');
   renderAll();
 }
 
@@ -701,20 +606,18 @@ function flipSummonMonster() {
   m.pos = 'ATK';
   m.canChangePos = true;
   if (typeof playSound === 'function') playSound('summon');
-  logMsg('Flip Summon: ' + m.name + ' foi revelado em ATK!');
+  logMsg('Flip Summon: ' + m.name + '!');
   renderAll();
 }
 
 function nextPhase() {
   if (gameState.winner || gameState.discardMode) return;
   cancelSelection();
-
   gameState.phaseIndex++;
   if (gameState.phaseIndex >= PHASES.length) {
     endTurn();
     return;
   }
-
   renderAll();
   if (isAITurn()) scheduleAI();
 }
@@ -725,7 +628,7 @@ function enforceHandLimitForAI(owner) {
     side.hand.sort((a, b) => (a.atk || 0) - (b.atk || 0));
     const discarded = side.hand.shift();
     side.gy.push(discarded);
-    logMsg('End Phase: ' + getSideLabel(owner) + ' descartou ' + discarded.name + ' (limite de 6 cartas).');
+    logMsg('End Phase: ' + getSideLabel(owner) + ' descartou ' + discarded.name + ' (limite 6).');
   }
 }
 
@@ -733,7 +636,6 @@ function endTurn() {
   if (gameState.winner) return;
   const activeOwner = gameState.turnOwner;
   const activeSide = gameState[activeOwner];
-
   if (activeSide.hand.length > 6) {
     gameState.phaseIndex = PHASES.indexOf('END');
     if (activeOwner === 'player' && !isAITurn()) {
@@ -744,29 +646,20 @@ function endTurn() {
       enforceHandLimitForAI(activeOwner);
     }
   }
-
   completeTurnSwitch();
 }
 
 function completeTurnSwitch() {
   gameState.turnOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
   if (gameState.turnOwner === 'player') gameState.turn++;
-
   gameState.phaseIndex = 0;
   gameState.normalSummonUsed = false;
-
-  const nextSide = gameState[gameState.turnOwner];
-  nextSide.monsters.forEach(m => {
-    if (m) {
-      m.hasAttacked = false;
-      m.canChangePos = false;
-    }
+  gameState[gameState.turnOwner].monsters.forEach(m => {
+    if (m) { m.hasAttacked = false; m.canChangePos = false; }
   });
-
   drawCard(gameState.turnOwner, true);
   gameState.phaseIndex = 1;
   renderAll();
-
   if (isAITurn()) scheduleAI();
 }
 
@@ -798,21 +691,14 @@ function openModal(title, desc, buttons, previewCard = null) {
     titleEl.style.display = 'none';
     previewEl.style.display = 'flex';
     previewEl.className = 'card-preview-frame ' + getCardTypeClass(previewCard);
-
-    const starsOrType = previewCard.type === 'monster'
-      ? '★'.repeat(Math.min(previewCard.level, 12))
-      : (previewCard.type === 'spell' ? '[CARTA MÁGICA]' : '[CARTA ARMADILHA]');
-
-    const footerText = previewCard.type === 'monster'
-      ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def
-      : (previewCard.attr || 'EFEITO');
-
+    const stars = previewCard.type === 'monster' ? '★'.repeat(Math.min(previewCard.level, 12)) : (previewCard.type === 'spell' ? '[MAGIA]' : '[ARMADILHA]');
+    const footer = previewCard.type === 'monster' ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def : (previewCard.attr || 'EFEITO');
     previewEl.innerHTML =
       '<div class="preview-header"><span>' + previewCard.name + '</span><span>' + (previewCard.attr || '') + '</span></div>' +
-      '<div class="preview-stars">' + starsOrType + '</div>' +
+      '<div class="preview-stars">' + stars + '</div>' +
       '<div class="preview-art">' + (previewCard.icon || '𓂀') + '</div>' +
       '<div class="preview-lore">' + previewCard.desc + '</div>' +
-      '<div class="preview-footer">' + footerText + '</div>';
+      '<div class="preview-footer">' + footer + '</div>';
   } else {
     titleEl.style.display = 'block';
     titleEl.textContent = title;
@@ -821,7 +707,6 @@ function openModal(title, desc, buttons, previewCard = null) {
 
   descEl.style.display = desc ? 'block' : 'none';
   descEl.textContent = desc;
-
   const box = document.getElementById('modal-buttons');
   box.innerHTML = '';
   buttons.forEach(b => {
@@ -834,10 +719,9 @@ function openModal(title, desc, buttons, previewCard = null) {
 }
 
 function openEndModal() {
-  const playerWon = gameState.winner === 'player';
-  if (typeof playSound === 'function') playSound(playerWon ? 'win' : 'lose');
-  const winText = 'Vitória de ' + getSideLabel(gameState.winner) + '!';
-  openModal('Fim de Duelo', winText, [
+  const won = gameState.winner === 'player';
+  if (typeof playSound === 'function') playSound(won ? 'win' : 'lose');
+  openModal('Fim de Duelo', 'Vitória de ' + getSideLabel(gameState.winner) + '!', [
     { label: 'Revanche Rápida', action: initGame },
     { label: 'Voltar ao Menu 1999', action: returnToMenu }
   ]);
@@ -850,13 +734,12 @@ function closeModal() {
 function renderAll() {
   const container = document.getElementById('game-container');
   container.className = '';
-  if (gameState.fieldSpell && gameState.fieldSpell.card.fieldTheme) {
+  if (gameState.fieldSpell?.card.fieldTheme) {
     container.classList.add('field-' + gameState.fieldSpell.card.fieldTheme);
   }
 
   animateLP('opp', gameState.opp.lp);
   animateLP('player', gameState.player.lp);
-
   document.getElementById('opp-hand-count').textContent = gameState.opp.hand.length;
   document.getElementById('opp-deck-count').textContent = gameState.opp.deck.length;
   document.getElementById('opp-gy-count').textContent = gameState.opp.gy.length;
@@ -866,7 +749,7 @@ function renderAll() {
   const fsBar = document.getElementById('field-spell-bar');
   if (gameState.fieldSpell) {
     fsBar.className = 'field-spell-bar active';
-    fsBar.textContent = '🌍 CAMPO ATIVO: ' + gameState.fieldSpell.card.name + ' — ' + gameState.fieldSpell.card.desc;
+    fsBar.textContent = '🌍 CAMPO: ' + gameState.fieldSpell.card.name + ' — ' + gameState.fieldSpell.card.desc;
   } else {
     fsBar.className = 'field-spell-bar empty';
     fsBar.textContent = '[ SISTEMA HOLOGRÁFICO: SEM CAMPO ATIVO ]';
@@ -886,34 +769,33 @@ function renderAll() {
   renderHand();
 
   const phase = PHASES[gameState.phaseIndex];
-  const selMonster = gameState.selectedFieldSlot !== null ? gameState.player.monsters[gameState.selectedFieldSlot] : null;
-  const oppHasMonsters = gameState.opp.monsters.some(m => m !== null);
-
-  const canDirectAttack = phase === 'BATTLE' && selMonster && !selMonster.faceDown && selMonster.pos === 'ATK' && !selMonster.hasAttacked && !oppHasMonsters;
-  document.getElementById('direct-attack-btn').style.display = canDirectAttack ? 'inline-block' : 'none';
+  const selM = gameState.selectedFieldSlot !== null
+    ? gameState.player.monsters[gameState.selectedFieldSlot]
+    : null;
+  const oppHasM = gameState.opp.monsters.some(Boolean);
+  const canDirect = phase === 'BATTLE' && selM && !selM.faceDown && selM.pos === 'ATK' && !selM.hasAttacked && !oppHasM;
+  document.getElementById('direct-attack-btn').style.display = canDirect ? 'inline-block' : 'none';
   document.getElementById('confirm-tribute-btn').style.display = gameState.tributeRequired > 0 ? 'inline-block' : 'none';
   document.getElementById('cancel-action-btn').style.display = (gameState.tributeRequired > 0 || gameState.selectedFieldSlot !== null) ? 'inline-block' : 'none';
-
-  const fieldActions = document.getElementById('field-actions');
-  if (selMonster && gameState.turnOwner === 'player' && !isAITurn()) {
-    fieldActions.style.display = 'flex';
+  const fa = document.getElementById('field-actions');
+  if (selM && gameState.turnOwner === 'player' && !isAITurn()) {
+    fa.style.display = 'flex';
     const isMain = (phase === 'MAIN 1' || phase === 'MAIN 2');
-    document.getElementById('flip-summon-btn').style.display = (isMain && selMonster.faceDown) ? 'inline-block' : 'none';
-    document.getElementById('change-pos-btn').style.display = (isMain && !selMonster.faceDown) ? 'inline-block' : 'none';
+    document.getElementById('flip-summon-btn').style.display = (isMain && selM.faceDown) ? 'inline-block' : 'none';
+    document.getElementById('change-pos-btn').style.display = (isMain && !selM.faceDown) ? 'inline-block' : 'none';
   } else {
-    fieldActions.style.display = 'none';
+    fa.style.display = 'none';
   }
-
   document.getElementById('next-phase-btn').disabled = isAITurn() || Boolean(gameState.winner) || gameState.discardMode;
 }
 
 function renderST(elId, slots) {
   const el = document.getElementById(elId);
   el.innerHTML = '';
-  slots.forEach(card => {
+  slots.forEach(c => {
     const div = document.createElement('div');
-    div.className = 'st-slot' + (card ? ' occupied' : '');
-    div.textContent = card ? '𓂀 SET' : '';
+    div.className = 'st-slot' + (c ? ' occupied' : '');
+    div.textContent = c ? '𓂀 SET' : '';
     el.appendChild(div);
   });
 }
@@ -922,26 +804,26 @@ function renderMonsters(elId, side, owner) {
   const el = document.getElementById(elId);
   el.innerHTML = '';
   const oppOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
-
   side.monsters.forEach((m, i) => {
     const div = document.createElement('div');
     div.className = 'slot';
     if (m) {
-      const subClass = m.subType === 'fusion' ? 'card-fusion' : (m.subType === 'effect' ? 'card-effect' : 'card-normal');
-      div.classList.add('occupied', subClass, m.faceDown ? 'face-down' : (m.pos === 'ATK' ? 'atk-pos' : 'def-pos'));
+      const sub = m.subType === 'fusion' ? 'card-fusion' : (m.subType === 'effect' ? 'card-effect' : 'card-normal');
+      div.classList.add('occupied', sub, m.faceDown ? 'face-down' : (m.pos === 'ATK' ? 'atk-pos' : 'def-pos'));
       if (m.hasAttacked) div.classList.add('has-attacked');
       if (owner === 'player' && gameState.selectedFieldSlot === i) div.classList.add('selected');
       if (owner === 'player' && gameState.tributeSelected.includes(i)) div.classList.add('tribute-selected');
       if (gameState.attackTargetMode && owner === oppOwner) div.classList.add('targetable');
-
       if (m.faceDown) {
-        div.innerHTML = '<div class="monster-name">𓂀</div><div class="monster-pos">' + m.pos + '</div>';
+        div.innerHTML =
+          '<div class="monster-name">𓂀</div>' +
+          '<div class="monster-pos">' + m.pos + '</div>';
       } else {
-        const stats = getEffectiveStats(m, owner);
+        const st = getEffectiveStats(m);
         div.innerHTML =
           '<div class="monster-name">' + m.name + '</div>' +
           '<div class="monster-pos">' + m.pos + '</div>' +
-          '<div class="monster-stats">' + stats.atk + '/' + stats.def + '</div>';
+          '<div class="monster-stats">' + st.atk + '/' + st.def + '</div>';
       }
     }
     div.onclick = () => onMonsterSlotClick(owner, i);
@@ -953,19 +835,15 @@ function renderHand() {
   const el = document.getElementById('player-hand');
   document.getElementById('hand-count').textContent = gameState.player.hand.length;
   el.innerHTML = '';
-
   gameState.player.hand.forEach((card, idx) => {
     const div = document.createElement('div');
     div.className = 'hand-card ' + getCardTypeClass(card);
-    const badge = card.type === 'monster'
-      ? '★' + card.level
-      : (card.subType === 'fusion_spell' ? 'FUSÃO' : card.type.toUpperCase());
-    const statsText = card.type === 'monster' ? (card.atk + '/' + card.def) : 'EFEITO';
-
+    const badge = card.type === 'monster' ? '★' + card.level : (card.subType === 'fusion_spell' ? 'FUSÃO' : card.type.toUpperCase());
+    const stats = card.type === 'monster' ? (card.atk + '/' + card.def) : 'EFEITO';
     div.innerHTML =
       '<div class="card-name">' + card.name + '</div>' +
       '<div class="card-level">' + badge + '</div>' +
-      '<div class="card-stats">' + statsText + '</div>';
+      '<div class="card-stats">' + stats + '</div>';
     div.onclick = () => onHandCardClick(idx);
     el.appendChild(div);
   });

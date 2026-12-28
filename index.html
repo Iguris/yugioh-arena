@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Yu-Gi-Oh! — Forbidden Battle City 1999</title>
+  <title>Yu-Gi-Oh! — Forbidden Duel Arena 1999</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="game-container">
-    <!-- ═══════════ MENU INICIAL ESTILO GAMES DE 1999 ═══════════ -->
+    <!-- MENU INICIAL 1999 -->
     <div id="main-menu" class="main-menu-overlay">
       <div class="menu-pyramid-bg"></div>
       <div class="menu-header">
@@ -18,113 +18,94 @@
       </div>
 
       <div class="menu-section">
-        <div class="menu-label">1. ESCOLHA SEU DUELISTA (DECK ESTRUTURAL)</div>
+        <div class="menu-label">1. SEU DUELISTA (DECK ESTRUTURAL 40 CARTAS)</div>
         <div id="player-char-grid" class="char-grid">
-          <div class="char-card selected" data-char="YUGI" onclick="selectMenuChar('player', 'YUGI')">
-            <div class="char-avatar">👑</div>
-            <div class="char-name">YUGI</div>
-            <div class="char-ace">Mago Negro</div>
+          <div class="char-card selected" data-char="YUGI" onclick="selectMenuChar('player','YUGI')">
+            <div class="char-avatar">👑</div><div class="char-name">YUGI</div><div class="char-ace">Mago Negro</div>
           </div>
-          <div class="char-card" data-char="KAIBA" onclick="selectMenuChar('player', 'KAIBA')">
-            <div class="char-avatar">🐉</div>
-            <div class="char-name">KAIBA</div>
-            <div class="char-ace">Dragão Branco</div>
+          <div class="char-card" data-char="KAIBA" onclick="selectMenuChar('player','KAIBA')">
+            <div class="char-avatar">🐉</div><div class="char-name">KAIBA</div><div class="char-ace">Dragão Branco</div>
           </div>
-          <div class="char-card" data-char="JOEY" onclick="selectMenuChar('player', 'JOEY')">
-            <div class="char-avatar">🔥</div>
-            <div class="char-name">JOEY</div>
-            <div class="char-ace">Dragão Negro</div>
+          <div class="char-card" data-char="JOEY" onclick="selectMenuChar('player','JOEY')">
+            <div class="char-avatar">🔥</div><div class="char-name">JOEY</div><div class="char-ace">Dragão Negro</div>
           </div>
-          <div class="char-card" data-char="MAI" onclick="selectMenuChar('player', 'MAI')">
-            <div class="char-avatar">🪶</div>
-            <div class="char-name">MAI</div>
-            <div class="char-ace">Harpia</div>
+          <div class="char-card" data-char="MAI" onclick="selectMenuChar('player','MAI')">
+            <div class="char-avatar">🪶</div><div class="char-name">MAI</div><div class="char-ace">Harpia</div>
           </div>
         </div>
       </div>
 
       <div class="menu-section">
-        <div class="menu-label">2. ESCOLHA SEU OPONENTE</div>
+        <div class="menu-label">2. OPONENTE (DECK ESTRUTURAL 40 CARTAS)</div>
         <div id="opp-char-grid" class="char-grid">
-          <div class="char-card" data-char="YUGI" onclick="selectMenuChar('opp', 'YUGI')">
-            <div class="char-avatar">👑</div>
-            <div class="char-name">YUGI</div>
-            <div class="char-ace">Trevas</div>
+          <div class="char-card" data-char="YUGI" onclick="selectMenuChar('opp','YUGI')">
+            <div class="char-avatar">👑</div><div class="char-name">YUGI</div><div class="char-ace">Trevas</div>
           </div>
-          <div class="char-card selected" data-char="KAIBA" onclick="selectMenuChar('opp', 'KAIBA')">
-            <div class="char-avatar">🐉</div>
-            <div class="char-name">KAIBA</div>
-            <div class="char-ace">Dragões</div>
+          <div class="char-card selected" data-char="KAIBA" onclick="selectMenuChar('opp','KAIBA')">
+            <div class="char-avatar">🐉</div><div class="char-name">KAIBA</div><div class="char-ace">Dragões</div>
           </div>
-          <div class="char-card" data-char="JOEY" onclick="selectMenuChar('opp', 'JOEY')">
-            <div class="char-avatar">🔥</div>
-            <div class="char-name">JOEY</div>
-            <div class="char-ace">Guerreiros</div>
+          <div class="char-card" data-char="JOEY" onclick="selectMenuChar('opp','JOEY')">
+            <div class="char-avatar">🔥</div><div class="char-name">JOEY</div><div class="char-ace">Guerreiros</div>
           </div>
-          <div class="char-card" data-char="MAI" onclick="selectMenuChar('opp', 'MAI')">
-            <div class="char-avatar">🪶</div>
-            <div class="char-name">MAI</div>
-            <div class="char-ace">Ventos</div>
+          <div class="char-card" data-char="MAI" onclick="selectMenuChar('opp','MAI')">
+            <div class="char-avatar">🪶</div><div class="char-name">MAI</div><div class="char-ace">Ventos</div>
           </div>
         </div>
       </div>
 
       <div class="menu-mode-row">
-        <button id="menu-mode-pve" class="menu-mode-btn active" onclick="selectMenuMode('PVE')">⚔️ 1P VS IA</button>
-        <button id="menu-mode-aivai" class="menu-mode-btn" onclick="selectMenuMode('AIVAI')">🤖 IA VS IA</button>
+        <button type="button" id="menu-mode-pve" class="menu-mode-btn active" onclick="selectMenuMode('PVE')">⚔️ 1P VS IA</button>
+        <button type="button" id="menu-mode-aivai" class="menu-mode-btn" onclick="selectMenuMode('AIVAI')">🤖 IA VS IA</button>
       </div>
 
-      <button class="menu-start-btn" onclick="startDuelFromMenu()">▶ INICIAR DUELO</button>
-      <div class="menu-footer-hint">PRESS START • 4000 LP • REGRAS CLÁSSICAS 1999</div>
+      <button type="button" class="menu-start-btn" onclick="startDuelFromMenu()">▶ INICIAR DUELO</button>
+      <div class="menu-footer-hint">4000 LP • 40 CARTAS • REGRAS OFICIAIS 1999</div>
     </div>
 
-    <!-- ═══════════ TELA DO DUELO ═══════════ -->
+    <!-- BARRA SUPERIOR -->
     <div class="settings-bar">
-      <button id="menu-back-btn" onclick="returnToMenu()">☰ MENU</button>
-      <button id="mode-pve" class="active" onclick="setGameMode('PVE')">1P</button>
-      <button id="mode-aivai" onclick="setGameMode('AIVAI')">IA</button>
-      <select id="speed-select" onchange="setGameSpeed(this.value)" title="Velocidade">
+      <button type="button" onclick="returnToMenu()">☰ MENU</button>
+      <button type="button" id="mode-pve" class="active" onclick="setGameMode('PVE')">1P</button>
+      <button type="button" id="mode-aivai" onclick="setGameMode('AIVAI')">IA</button>
+      <select id="speed-select" onchange="setGameSpeed(this.value)">
         <option value="1000">1x</option>
         <option value="500">2x</option>
         <option value="200">5x</option>
       </select>
-      <button id="mute-btn" onclick="toggleMute()" title="Som">🔊</button>
-      <button id="restart-btn" onclick="initGame()" title="Reiniciar">↻</button>
+      <button type="button" id="mute-btn" onclick="toggleMute()">🔊</button>
+      <button type="button" id="restart-btn" onclick="initGame()">↻</button>
     </div>
 
-    <!-- Info Oponente (com contador de MÃO ao vivo) -->
+    <!-- INFO OPONENTE -->
     <div id="opp-info-bar" class="info-bar opponent">
       <span class="label" id="opp-name-label">🐉 SETO KAIBA IA</span>
       <span class="lp-display">LP <b id="opp-lp">4000</b></span>
       <span class="zone-counters">
         MÃO <b id="opp-hand-count">5</b> •
         DECK <b id="opp-deck-count">35</b> •
-        <a href="#" onclick="inspectZone('opp','gy'); return false;">GY <b id="opp-gy-count">0</b></a>
+        <a href="#" role="button" onclick="inspectZone('opp','gy');return false;">GY <b id="opp-gy-count">0</b></a>
       </span>
     </div>
 
-    <!-- Magia de Campo Ativa -->
-    <div id="field-spell-bar" class="field-spell-bar empty">
-      [ SISTEMA HOLOGRÁFICO: SEM CAMPO ATIVO ]
-    </div>
+    <!-- MAGIA DE CAMPO -->
+    <div id="field-spell-bar" class="field-spell-bar empty">[ SISTEMA HOLOGRÁFICO: SEM CAMPO ATIVO ]</div>
 
-    <!-- PALCO 3D DA ARENA -->
+    <!-- ARENA 3D -->
     <div class="arena-3d-viewport">
       <div class="arena-3d-board">
         <div id="opp-st-field" class="st-field"></div>
         <div id="opp-monster-field" class="field"></div>
 
-        <!-- Barra Central de Fases -->
         <div id="phase-bar" class="phase-bar">
           <div class="turn-info">
             <div>T<span id="turn-num">1</span> • <span id="turn-owner">SEU TURNO</span></div>
             <div>FASE: <span id="current-phase">MAIN 1</span></div>
           </div>
           <div class="action-buttons">
-            <button id="direct-attack-btn" style="display:none;" onclick="executeDirectAttack()">⚔️ DIRETO</button>
-            <button id="confirm-tribute-btn" style="display:none;" onclick="confirmTributeSummon()">🔥 TRIBUTAR</button>
-            <button id="cancel-action-btn" style="display:none;" onclick="cancelSelection()">✖</button>
-            <button id="next-phase-btn" onclick="nextPhase()">FASE ➔</button>
+            <button type="button" id="direct-attack-btn" style="display:none;" onclick="executeDirectAttack()">⚔️ DIRETO</button>
+            <button type="button" id="confirm-tribute-btn" style="display:none;" onclick="confirmTributeSummon()">🔥 TRIBUTAR</button>
+            <button type="button" id="cancel-action-btn" style="display:none;" onclick="cancelSelection()">✖</button>
+            <button type="button" id="next-phase-btn" onclick="nextPhase()">FASE ➔</button>
           </div>
         </div>
 
@@ -133,44 +114,46 @@
       </div>
     </div>
 
-    <!-- Ações de Monstro no Campo -->
+    <!-- AÇÕES DE CAMPO -->
     <div id="field-actions" class="field-actions" style="display:none;">
-      <button id="inspect-field-btn" onclick="inspectSelectedMonster()">🔍 VER CARTA</button>
-      <button id="change-pos-btn" onclick="changeMonsterPosition()">🔄 POSIÇÃO</button>
-      <button id="flip-summon-btn" style="display:none;" onclick="flipSummonMonster()">👁️ VIRAR</button>
-      <button id="deselect-field-btn" onclick="cancelSelection()">✖</button>
+      <button type="button" id="inspect-field-btn" onclick="inspectSelectedMonster()">🔍 VER CARTA</button>
+      <button type="button" id="change-pos-btn" onclick="changeMonsterPosition()">🔄 POSIÇÃO</button>
+      <button type="button" id="flip-summon-btn" style="display:none;" onclick="flipSummonMonster()">👁️ VIRAR</button>
+      <button type="button" onclick="cancelSelection()">✖</button>
     </div>
 
-    <!-- Info Jogador -->
+    <!-- INFO JOGADOR -->
     <div id="player-info-bar" class="info-bar self">
       <span class="label" id="player-name-label">👑 YUGI MUTO</span>
       <span class="lp-display">LP <b id="player-lp">4000</b></span>
       <span class="zone-counters">
-        DECK <b id="player-deck-count">34</b> •
-        <a href="#" onclick="inspectZone('player','gy'); return false;">GY <b id="player-gy-count">0</b></a> •
-        <a href="#" onclick="inspectZone('player','extra'); return false;">EX <b>5</b></a>
+        DECK <b id="player-deck-count">35</b> •
+        <a href="#" role="button" onclick="inspectZone('player','gy');return false;">GY <b id="player-gy-count">0</b></a> •
+        <a href="#" role="button" onclick="inspectZone('player','extra');return false;">EX <b id="player-extra-count">5</b></a>
       </span>
     </div>
 
-    <!-- Mão do Jogador -->
+    <!-- MÃO DO DUELISTA -->
     <div class="hand-container">
-      <div class="hand-title">MÃO DO DUELISTA (<span id="hand-count">0</span>)</div>
+      <div class="hand-title">MÃO DO DUELISTA (<span id="hand-count">5</span>)</div>
       <div id="player-hand" class="hand-cards"></div>
     </div>
 
-    <!-- Log de Batalha -->
-    <div id="battle-log" class="battle-log"></div>
+    <!-- LOG DE BATALHA -->
+    <div id="battle-log" class="battle-log" aria-live="polite"></div>
 
-    <!-- Modal com Pré-visualização Oficial da Carta -->
+    <!-- MODAL DE CARTA / AÇÃO -->
     <div id="modal-overlay" class="modal-overlay" style="display:none;">
       <div class="modal-box">
         <div id="modal-card-preview" class="card-preview-frame" style="display:none;"></div>
-        <h3 id="modal-title">Escolha uma Ação</h3>
+        <h3 id="modal-title">Ação</h3>
         <p id="modal-desc"></p>
         <div id="modal-buttons" class="modal-buttons"></div>
       </div>
     </div>
   </div>
+
+  <noscript>Ative o JavaScript para jogar Yu-Gi-Oh! Forbidden Duel Arena.</noscript>
 
   <script src="audio.js"></script>
   <script src="cards.js"></script>

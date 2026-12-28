@@ -4,50 +4,77 @@ let bgmTimer = null;
 let bgmStep = 0;
 let isBgmPlaying = false;
 
-// Escala Egípcia (Hijaz em Ré: D, Eb, F#, G, A, Bb, C, D)
 const EGYPT_MELODY = [
-  { f: 293.66, d: 0.45 }, // D4
-  { f: 311.13, d: 0.22 }, // Eb4
-  { f: 369.99, d: 0.45 }, // F#4
-  { f: 392.00, d: 0.22 }, // G4
-  { f: 440.00, d: 0.45 }, // A4
-  { f: 466.16, d: 0.22 }, // Bb4
-  { f: 440.00, d: 0.22 }, // A4
-  { f: 392.00, d: 0.22 }, // G4
-  { f: 369.99, d: 0.45 }, // F#4
-  { f: 311.13, d: 0.22 }, // Eb4
-  { f: 293.66, d: 0.65 }, // D4
-  { f: 0,      d: 0.22 }, // Pausa
-  { f: 440.00, d: 0.35 }, // A4
-  { f: 466.16, d: 0.22 }, // Bb4
-  { f: 587.33, d: 0.45 }, // D5
-  { f: 466.16, d: 0.22 }, // Bb4
-  { f: 440.00, d: 0.35 }, // A4
-  { f: 369.99, d: 0.35 }, // F#4
-  { f: 392.00, d: 0.22 }, // G4
-  { f: 311.13, d: 0.35 }, // Eb4
-  { f: 293.66, d: 0.70 }, // D4
-  { f: 0,      d: 0.25 }  // Pausa
+  { f: 293.66, d: 0.45 },
+  { f: 311.13, d: 0.22 },
+  { f: 369.99, d: 0.45 },
+  { f: 392.00, d: 0.22 },
+  { f: 440.00, d: 0.45 },
+  { f: 466.16, d: 0.22 },
+  { f: 440.00, d: 0.22 },
+  { f: 392.00, d: 0.22 },
+  { f: 369.99, d: 0.45 },
+  { f: 311.13, d: 0.22 },
+  { f: 293.66, d: 0.65 },
+  { f: 0,      d: 0.22 },
+  { f: 440.00, d: 0.35 },
+  { f: 466.16, d: 0.22 },
+  { f: 587.33, d: 0.45 },
+  { f: 466.16, d: 0.22 },
+  { f: 440.00, d: 0.35 },
+  { f: 369.99, d: 0.35 },
+  { f: 392.00, d: 0.22 },
+  { f: 311.13, d: 0.35 },
+  { f: 293.66, d: 0.70 },
+  { f: 0,      d: 0.25 }
 ];
+
+/* ============================================================
+   AUTOPLAY: navegadores exigem gesto do usuário para destravar
+   o AudioContext. Registramos listeners "once" para o primeiro
+   click/tecla/touch — assim que o usuário interagir, o contexto
+   fica permanentemente "running".
+   ============================================================ */
+function unlockAudioOnGesture() {
+  const unlock = () => {
+    ensureAudio();
+    document.removeEventListener('pointerdown', unlock);
+    document.removeEventListener('keydown', unlock);
+    document.removeEventListener('touchstart', unlock);
+  };
+  document.addEventListener('pointerdown', unlock);
+  document.addEventListener('keydown', unlock);
+  document.addEventListener('touchstart', unlock);
+}
+unlockAudioOnGesture();
 
 function ensureAudio() {
   if (!audioCtx) {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (AudioContext) audioCtx = new AudioContext();
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return false;
+    try {
+      audioCtx = new Ctor();
+    } catch (e) {
+      console.warn('[audio] Não foi possível criar AudioContext:', e);
+      return false;
+    }
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
+  if (audioCtx.state === 'suspended') {
+    // resume() é Promise — não await para não travar o caller.
+    // Se ainda estiver suspended, o próximo gesto do usuário
+    // (via unlockAudioOnGesture) resolve.
+    audioCtx.resume().catch(() => {});
   }
+  return audioCtx.state === 'running';
 }
 
 function playBgmNote(freq, duration) {
   if (isMuted || !isBgmPlaying) return;
-  ensureAudio();
-  if (!audioCtx) return;
+  if (!ensureAudio()) return;
 
   const now = audioCtx.currentTime;
 
-  // 1. Melodia Egípcia (timbre estilo Ney / Sopro do Deserto)
+  /* --- NOTA MELÓDICA --- */
   if (freq > 0) {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -58,13 +85,12 @@ function playBgmNote(freq, duration) {
     gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.95);
 
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    osc.connect(gain).connect(audioCtx.destination);
     osc.start(now);
     osc.stop(now + duration);
   }
 
-  // 2. Bordão Grave Egípcio (Ré2 = 73.42 Hz a cada 4 passos)
+  /* --- DRONE A CADA 4 NOTAS --- */
   if (bgmStep % 4 === 0) {
     const drone = audioCtx.createOscillator();
     const droneGain = audioCtx.createGain();
@@ -74,13 +100,12 @@ function playBgmNote(freq, duration) {
     droneGain.gain.setValueAtTime(0.04, now);
     droneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
 
-    drone.connect(droneGain);
-    droneGain.connect(audioCtx.destination);
+    drone.connect(droneGain).connect(audioCtx.destination);
     drone.start(now);
     drone.stop(now + 1.0);
   }
 
-  // 3. Percussão Tribal Suave (Darbuka grave/aguda)
+  /* --- PERCUSSÃO (alternada) --- */
   const drum = audioCtx.createOscillator();
   const drumGain = audioCtx.createGain();
   const isAccent = bgmStep % 2 === 0;
@@ -91,8 +116,7 @@ function playBgmNote(freq, duration) {
   drumGain.gain.setValueAtTime(isAccent ? 0.045 : 0.025, now);
   drumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
-  drum.connect(drumGain);
-  drumGain.connect(audioCtx.destination);
+  drum.connect(drumGain).connect(audioCtx.destination);
   drum.start(now);
   drum.stop(now + 0.11);
 }
@@ -100,14 +124,19 @@ function playBgmNote(freq, duration) {
 function scheduleNextBgmStep() {
   if (!isBgmPlaying) return;
   const note = EGYPT_MELODY[bgmStep % EGYPT_MELODY.length];
+
+  // Se o usuário mutou, NÃO criamos oscillators (playBgmNote já
+  // retorna cedo). Mesmo assim avançamos bgmStep para preservar
+  // o compasso — ao desmutar, a melodia continua de onde "estaria".
   playBgmNote(note.f, note.d);
   bgmStep++;
+
   bgmTimer = setTimeout(scheduleNextBgmStep, note.d * 1000);
 }
 
 function startEgyptianBGM() {
-  ensureAudio();
   if (isBgmPlaying) return;
+  ensureAudio(); // tenta destravar (pode falhar antes do 1º gesto)
   isBgmPlaying = true;
   bgmStep = 0;
   scheduleNextBgmStep();
@@ -115,7 +144,10 @@ function startEgyptianBGM() {
 
 function stopEgyptianBGM() {
   isBgmPlaying = false;
-  clearTimeout(bgmTimer);
+  if (bgmTimer !== null) {
+    clearTimeout(bgmTimer);
+    bgmTimer = null;
+  }
 }
 
 function toggleMute() {
@@ -124,11 +156,21 @@ function toggleMute() {
   if (btn) {
     btn.textContent = isMuted ? '🔇' : '🔊';
     btn.classList.toggle('muted', isMuted);
+    btn.setAttribute('aria-pressed', String(isMuted));
   }
+
   if (!isMuted) {
     ensureAudio();
     playTone(520, 'sine', 0.08, 0.12);
-    if (!isBgmPlaying && document.getElementById('main-menu')?.style.display === 'none') {
+
+    // Só reinicia BGM se: (a) não está tocando, (b) o menu está
+    // realmente escondido. Usamos getComputedStyle + offsetParent
+    // para detectar ocultação via CSS OU via style.display inline.
+    const menuEl = document.getElementById('main-menu');
+    const menuHidden = menuEl
+      ? (menuEl.offsetParent === null || getComputedStyle(menuEl).display === 'none')
+      : false;
+    if (!isBgmPlaying && menuHidden) {
       startEgyptianBGM();
     }
   }
@@ -136,8 +178,7 @@ function toggleMute() {
 
 function playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, delay = 0) {
   if (isMuted) return;
-  ensureAudio();
-  if (!audioCtx) return;
+  if (!ensureAudio()) return;
 
   const now = audioCtx.currentTime + delay;
   const osc = audioCtx.createOscillator();
@@ -149,9 +190,7 @@ function playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, delay = 0) {
   gain.gain.setValueAtTime(vol, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-
+  osc.connect(gain).connect(audioCtx.destination);
   osc.start(now);
   osc.stop(now + duration);
 }
@@ -200,5 +239,18 @@ function playSound(event) {
     case 'lose':
       [392, 349, 311, 261].forEach((f, i) => playTone(f, 'sawtooth', 0.28, 0.15, i * 0.14));
       break;
+    default:
+      // Não é bug fatal: apenas evita silêncio opaco.
+      console.debug('[audio] playSound desconhecido:', event);
   }
 }
+
+/* ============================================================
+   CLEANUP — evita vazar AudioContext em reload/navegação
+   ============================================================ */
+window.addEventListener('beforeunload', () => {
+  stopEgyptianBGM();
+  if (audioCtx && audioCtx.state !== 'closed') {
+    audioCtx.close().catch(() => {});
+  }
+});

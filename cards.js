@@ -1,42 +1,276 @@
-const CARD_DATABASE = [
-  // ═══════════ MONSTROS NORMAIS (AMARELO OFICIAL) ═══════════
-  { id: 'c1', name: 'Guardião Celta', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'EARTH', desc: 'Espadachim élfico que confunde inimigos com ataques rápidos.' },
-  { id: 'c2', name: 'Soldado de Pedra', type: 'monster', subType: 'normal', level: 3, atk: 1300, def: 2000, attr: 'EARTH', desc: 'Gigante esculpido em rocha capaz de estremecer a terra.' },
-  { id: 'c3', name: 'Elfa Mística', type: 'monster', subType: 'normal', level: 4, atk: 800, def: 2000, attr: 'LIGHT', desc: 'Elfa delicada que protege aliados com bênçãos sagradas.' },
-  { id: 'c4', name: 'Dragão Bebê', type: 'monster', subType: 'normal', level: 3, atk: 1200, def: 700, attr: 'WIND', desc: 'Pequeno dragão que esconde um poder ancestral adormecido.' },
-  { id: 'c5', name: 'Caveira Invocada', type: 'monster', subType: 'normal', level: 6, atk: 2500, def: 1200, attr: 'DARK', desc: 'Demônio com poderes elétricos que amplia forças das trevas (1 Tributo).' },
-  { id: 'c6', name: 'Mago Negro', type: 'monster', subType: 'normal', level: 7, atk: 2500, def: 2100, attr: 'DARK', desc: 'O mago supremo em termos de ataque e defesa (2 Tributos).' },
-  { id: 'c7', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
+/* ============================================================
+   YU-GI-OH! FORBIDDEN DUEL ARENA 1999 — CARTAS & DECKS
+   ============================================================ */
 
-  // ═══════════ MONSTROS DE EFEITO (LARANJA OFICIAL) ═══════════
-  { id: 'c8', name: 'Kuriboh', type: 'monster', subType: 'effect', level: 1, atk: 300, def: 200, attr: 'DARK', desc: '[Efeito] Pequena criatura peluda com poder oculto de proteção.' },
-  { id: 'c9', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito] Manipulador das engrenagens do tempo e da fusão.' },
-  { id: 'c10', name: 'Pequena Maga Negra', type: 'monster', subType: 'effect', level: 6, atk: 2000, def: 1700, attr: 'DARK', desc: '[Efeito] Ganha +300 ATK para cada Mago Negro no Cemitério (1 Tributo).' },
-  { id: 'c11', name: 'Buster Blader', type: 'monster', subType: 'effect', level: 7, atk: 2600, def: 2300, attr: 'EARTH', desc: '[Efeito] Caçador implacável de dragões (2 Tributos).' },
+const CHARACTER_PROFILES = {
+  YUGI:  { title: '👑 YUGI MUTO (1999)' },
+  KAIBA: { title: '🐉 SETO KAIBA (1999)' },
+  JOEY:  { title: '🔥 JOEY WHEELER (1999)' },
+  MAI:   { title: '🪶 MAI VALENTINE (1999)' }
+};
 
-  // ═══════════ CARTAS DE MAGIA (VERDE-TURQUESA OFICIAL) ═══════════
-  { id: 's1', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Magia de Fusão: Funde 2 monstros da sua mão ou campo para invocar um Monstro de Fusão!' },
-  { id: 's2', name: 'Buraco Negro', type: 'spell', subType: 'normal', effect: 'destroy_all', desc: 'Destrói todos os monstros no campo.' },
-  { id: 's3', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
-  { id: 's4', name: 'Espadas da Luz Reveladora', type: 'spell', subType: 'normal', effect: 'heal_1000', desc: 'Recupera 1000 Pontos de Vida.' },
-  { id: 's5', name: 'Yami (Trevas)', type: 'spell', subType: 'field', fieldTheme: 'yami', effect: 'field_yami', desc: 'Campo: Monstros DARK ganham +300 ATK/DEF.' },
-  { id: 's6', name: 'Floresta Mística', type: 'spell', subType: 'field', fieldTheme: 'forest', effect: 'field_forest', desc: 'Campo: Monstros EARTH ganham +300 ATK/DEF.' },
+/* ============================================================
+   DECK RECIPES — cada deck DEVE ter exatamente 40 cartas.
+   Cartas repetidas = linhas repetidas (mesmo `id`).
+   O `uid` único é gerado em createDeck().
+   ============================================================ */
+const DECK_RECIPES = {
+  YUGI: [
+    { id: 'y1', icon: '🧙‍♂️', name: 'Mago Negro', type: 'monster', subType: 'normal', level: 7, atk: 2500, def: 2100, attr: 'DARK', desc: 'O mago definitivo em termos de ataque e defesa (2 Tributos).' },
+    { id: 'y1', icon: '🧙‍♂️', name: 'Mago Negro', type: 'monster', subType: 'normal', level: 7, atk: 2500, def: 2100, attr: 'DARK', desc: 'O mago definitivo em termos de ataque e defesa (2 Tributos).' },
+    { id: 'y2', icon: '😈', name: 'Caveira Invocada', type: 'monster', subType: 'normal', level: 6, atk: 2500, def: 1200, attr: 'DARK', desc: 'Demônio com poderes elétricos que amplia forças das trevas (1 Tributo).' },
+    { id: 'y2', icon: '😈', name: 'Caveira Invocada', type: 'monster', subType: 'normal', level: 6, atk: 2500, def: 1200, attr: 'DARK', desc: 'Demônio com poderes elétricos que amplia forças das trevas (1 Tributo).' },
+    { id: 'y3', icon: '🐉', name: 'Maldição do Dragão', type: 'monster', subType: 'normal', level: 5, atk: 2000, def: 1500, attr: 'DARK', desc: 'Dragão maligno que ataca com chamas sombrias (1 Tributo).' },
+    { id: 'y4', icon: '🐎', name: 'Gaia, o Cavaleiro Feroz', type: 'monster', subType: 'normal', level: 7, atk: 2300, def: 2100, attr: 'EARTH', desc: 'Cavaleiro montado em um corcel mais rápido que o vento (2 Tributos).' },
+    { id: 'y5', icon: '⚔️', name: 'Guardião Celta', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'EARTH', desc: 'Elfo que aprendeu a lutar com espada e confunde inimigos.' },
+    { id: 'y5', icon: '⚔️', name: 'Guardião Celta', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'EARTH', desc: 'Elfo que aprendeu a lutar com espada e confunde inimigos.' },
+    { id: 'y6', icon: '🗿', name: 'Soldado de Pedra', type: 'monster', subType: 'normal', level: 3, atk: 1300, def: 2000, attr: 'EARTH', desc: 'Gigante guerreiro de rocha capaz de estremecer a terra.' },
+    { id: 'y6', icon: '🗿', name: 'Soldado de Pedra', type: 'monster', subType: 'normal', level: 3, atk: 1300, def: 2000, attr: 'EARTH', desc: 'Gigante guerreiro de rocha capaz de estremecer a terra.' },
+    { id: 'y7', icon: '🧝‍♀️', name: 'Elfa Mística', type: 'monster', subType: 'normal', level: 4, atk: 800, def: 2000, attr: 'LIGHT', desc: 'Elfa delicada que protege aliados com bênçãos sagradas.' },
+    { id: 'y7', icon: '🧝‍♀️', name: 'Elfa Mística', type: 'monster', subType: 'normal', level: 4, atk: 800, def: 2000, attr: 'LIGHT', desc: 'Elfa delicada que protege aliados com bênçãos sagradas.' },
+    { id: 'y8', icon: '🦊', name: 'Presa de Prata', type: 'monster', subType: 'normal', level: 3, atk: 1200, def: 800, attr: 'EARTH', desc: 'Lobo das neves belo à vista, mas feroz em batalha.' },
+    { id: 'y8', icon: '🦊', name: 'Presa de Prata', type: 'monster', subType: 'normal', level: 3, atk: 1200, def: 800, attr: 'EARTH', desc: 'Lobo das neves belo à vista, mas feroz em batalha.' },
+    { id: 'y9', icon: '🧚', name: 'Dragão Alado Guardião', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'WIND', desc: 'Dragão guardião dos céus e das fortalezas antigas.' },
+    { id: 'y9', icon: '🧚', name: 'Dragão Alado Guardião', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'WIND', desc: 'Dragão guardião dos céus e das fortalezas antigas.' },
+    { id: 'y10', icon: '🦇', name: 'Diabrete Selvagem', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'DARK', desc: 'Demônio travesso que surge das sombras para atacar.' },
+    { id: 'y10', icon: '🦇', name: 'Diabrete Selvagem', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'DARK', desc: 'Demônio travesso que surge das sombras para atacar.' },
+    { id: 'y11', icon: '🦫', name: 'Guerreiro Castor', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1500, attr: 'EARTH', desc: 'Guerreiro das pradarias com defesa surpreendente.' },
+    { id: 'y11', icon: '🦫', name: 'Guerreiro Castor', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1500, attr: 'EARTH', desc: 'Guerreiro das pradarias com defesa surpreendente.' },
+    { id: 'y14', icon: '🧟', name: 'Zumbi Palhaço', type: 'monster', subType: 'normal', level: 3, atk: 1350, def: 0, attr: 'DARK', desc: 'Criatura sombria ressuscitada por magia proibida.' },
+    { id: 'y15', icon: '🔮', name: 'Feiticeiro do Olho Ilusório', type: 'monster', subType: 'normal', level: 3, atk: 800, def: 1200, attr: 'DARK', desc: 'Mago que paralisa inimigos com um olhar hipnótico.' },
+    { id: 'y16', icon: '💀', name: 'Servo Caveira', type: 'monster', subType: 'normal', level: 1, atk: 300, def: 200, attr: 'DARK', desc: 'Esqueleto clássico dos primeiros boosters de 1999.' },
+    { id: 'y17', icon: '🕯️', name: 'Vela do Destino', type: 'monster', subType: 'normal', level: 2, atk: 600, def: 600, attr: 'DARK', desc: 'Chama espectral que decide a sorte de um duelista.' },
+    { id: 'y18', icon: '🛡️', name: 'Cavaleiro das Trevas', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'DARK', desc: 'Espadachim sombrio leal ao reino antigo.' },
+    { id: 'y19', icon: '🐲', name: 'Serpente Marinha Kairyu', type: 'monster', subType: 'normal', level: 5, atk: 1800, def: 1500, attr: 'WATER', desc: 'Dragão marinho temido nos mares antigos (1 Tributo).' },
+    { id: 'y12', icon: '🦔', name: 'Kuriboh', type: 'monster', subType: 'effect', level: 1, atk: 300, def: 200, attr: 'DARK', desc: '[Efeito] Pequena criatura peluda das trevas.' },
+    { id: 'y12', icon: '🦔', name: 'Kuriboh', type: 'monster', subType: 'effect', level: 1, atk: 300, def: 200, attr: 'DARK', desc: '[Efeito] Pequena criatura peluda das trevas.' },
+    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's2', icon: '🕳️', name: 'Buraco Negro', type: 'spell', subType: 'normal', effect: 'destroy_all', desc: 'Destrói todos os monstros no campo.' },
+    { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
+    { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
+    { id: 's5', icon: '🌑', name: 'Yami (Trevas)', type: 'spell', subType: 'field', fieldTheme: 'yami', effect: 'field_yami', desc: 'Campo 1999: Monstros DARK ganham +300 ATK/DEF.' },
+    { id: 's5', icon: '🌑', name: 'Yami (Trevas)', type: 'spell', subType: 'field', fieldTheme: 'yami', effect: 'field_yami', desc: 'Campo 1999: Monstros DARK ganham +300 ATK/DEF.' },
+    { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+  ],
 
-  // ═══════════ CARTAS DE ARMADILHA (MAGENTA/ROSA OFICIAL) ═══════════
-  { id: 't1', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando um monstro oponente atacar, destrói todos os monstros dele em Ataque.' },
-  { id: 't2', name: 'Cilindro Mágico', type: 'trap', subType: 'normal', effect: 'magic_cylinder', desc: 'Nega o ataque do oponente e causa dano igual ao ATK do atacante.' }
-];
+  KAIBA: [
+    { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
+    { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
+    { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
+    { id: 'k3', icon: '⚖️', name: 'Juiz Imperador', type: 'monster', subType: 'normal', level: 6, atk: 2200, def: 1500, attr: 'EARTH', desc: 'Guerreiro blindado que julga os fracos no campo (1 Tributo).' },
+    { id: 'k3', icon: '⚖️', name: 'Juiz Imperador', type: 'monster', subType: 'normal', level: 6, atk: 2200, def: 1500, attr: 'EARTH', desc: 'Guerreiro blindado que julga os fracos no campo (1 Tributo).' },
+    { id: 'k4', icon: '🐍', name: 'Dragão de Duas Cabeças', type: 'monster', subType: 'normal', level: 6, atk: 2200, def: 1700, attr: 'WIND', desc: 'Dragão feroz que ataca com duas mandíbulas simultâneas (1 Tributo).' },
+    { id: 'k5', icon: '🧞', name: 'La Jinn Místico da Lâmpada', type: 'monster', subType: 'normal', level: 4, atk: 1800, def: 1000, attr: 'DARK', desc: 'Gênio poderoso que obedece às ordens do mestre.' },
+    { id: 'k5', icon: '🧞', name: 'La Jinn Místico da Lâmpada', type: 'monster', subType: 'normal', level: 4, atk: 1800, def: 1000, attr: 'DARK', desc: 'Gênio poderoso que obedece às ordens do mestre.' },
+    { id: 'k6', icon: '🐂', name: 'Boi de Batalha', type: 'monster', subType: 'normal', level: 4, atk: 1700, def: 1000, attr: 'EARTH', desc: 'Monstro de força tremenda que destrói inimigos com um golpe.' },
+    { id: 'k6', icon: '🐂', name: 'Boi de Batalha', type: 'monster', subType: 'normal', level: 4, atk: 1700, def: 1000, attr: 'EARTH', desc: 'Monstro de força tremenda que destrói inimigos com um golpe.' },
+    { id: 'k7', icon: '👁️', name: 'Gigante Hitotsu-Me', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1000, attr: 'EARTH', desc: 'Ciclope brutal do Starter Box original de 1999.' },
+    { id: 'k7', icon: '👁️', name: 'Gigante Hitotsu-Me', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1000, attr: 'EARTH', desc: 'Ciclope brutal do Starter Box original de 1999.' },
+    { id: 'k8', icon: '👿', name: 'Ryu-Kishin', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 500, attr: 'DARK', desc: 'Gárgula esquiva que ataca das alturas.' },
+    { id: 'k8', icon: '👿', name: 'Ryu-Kishin', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 500, attr: 'DARK', desc: 'Gárgula esquiva que ataca das alturas.' },
+    { id: 'k9', icon: '🤡', name: 'Saggi, o Palhaço Sombrio', type: 'monster', subType: 'normal', level: 3, atk: 600, def: 1500, attr: 'DARK', desc: 'Palhaço misterioso que evita ataques com movimentos estranhos.' },
+    { id: 'k9', icon: '🤡', name: 'Saggi, o Palhaço Sombrio', type: 'monster', subType: 'normal', level: 3, atk: 600, def: 1500, attr: 'DARK', desc: 'Palhaço misterioso que evita ataques com movimentos estranhos.' },
+    { id: 'k10', icon: '🤺', name: 'Espadachim Vingador', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 800, attr: 'DARK', desc: 'Guerreiro implacável que empunha uma lâmina amaldiçoada.' },
+    { id: 'k10', icon: '🤺', name: 'Espadachim Vingador', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 800, attr: 'DARK', desc: 'Guerreiro implacável que empunha uma lâmina amaldiçoada.' },
+    { id: 'k11', icon: '🦎', name: 'Lagarto Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Réptil coberto por escamas tão duras quanto aço.' },
+    { id: 'k11', icon: '🦎', name: 'Lagarto Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Réptil coberto por escamas tão duras quanto aço.' },
+    { id: 'k14', icon: '🦖', name: 'Dragão Rastejante', type: 'monster', subType: 'normal', level: 5, atk: 1600, def: 1400, attr: 'EARTH', desc: 'Dragão terrestre de escamas impenetráveis (1 Tributo).' },
+    { id: 'k15', icon: '🤖', name: 'Soldado Mecânico', type: 'monster', subType: 'normal', level: 4, atk: 1650, def: 1200, attr: 'EARTH', desc: 'Autômato de combate desenvolvido pela KaibaCorp.' },
+    { id: 'k16', icon: '🦇', name: 'Gárgula das Trevas', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1200, attr: 'DARK', desc: 'Estátua viva que protege castelos sombrios.' },
+    { id: 'k17', icon: '🐕', name: 'Cão Infernal', type: 'monster', subType: 'normal', level: 4, atk: 1700, def: 1400, attr: 'DARK', desc: 'Fera de três cabeças guardiã do submundo.' },
+    { id: 'k18', icon: '🦅', name: 'Águia Caçadora', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1100, attr: 'WIND', desc: 'Ave gigante dos picos montanhosos.' },
+    { id: 'k19', icon: '🪨', name: 'Ogro da Rocha', type: 'monster', subType: 'normal', level: 3, atk: 800, def: 1200, attr: 'EARTH', desc: 'Criatura feita de granito puro.' },
+    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Comandante supremo que guia os dragões em combate.' },
+    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Comandante supremo que guia os dragões em combate.' },
+    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's6', icon: '⚡', name: 'Raigeki', type: 'spell', subType: 'normal', effect: 'destroy_opp_monsters', desc: 'Destrói todos os monstros controlados pelo seu oponente.' },
+    { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
+    { id: 's7', icon: '✨', name: 'Espadas da Luz Reveladora', type: 'spell', subType: 'normal', effect: 'heal_1000', desc: 'Recupera 1000 Pontos de Vida.' },
+    { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
+    { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
+    { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
+    { id: 't3', icon: '🛢️', name: 'Cilindro Mágico', type: 'trap', subType: 'normal', effect: 'magic_cylinder', desc: 'Nega o ataque e causa dano igual ao ATK do atacante.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+  ],
 
-// ═══════════ MONSTROS DE FUSÃO NO EXTRA DECK (ROXO OFICIAL) ═══════════
+  JOEY: [
+    { id: 'j1', icon: '🔥', name: 'Dragão Negro de Olhos Vermelhos', type: 'monster', subType: 'normal', level: 7, atk: 2400, def: 2000, attr: 'DARK', desc: 'Dragão feroz com um ataque mortal (2 Tributos).' },
+    { id: 'j1', icon: '🔥', name: 'Dragão Negro de Olhos Vermelhos', type: 'monster', subType: 'normal', level: 7, atk: 2400, def: 2000, attr: 'DARK', desc: 'Dragão feroz com um ataque mortal (2 Tributos).' },
+    { id: 'j7', icon: '👹', name: 'Garoozis', type: 'monster', subType: 'normal', level: 5, atk: 1800, def: 1500, attr: 'FIRE', desc: 'Guerreiro com cabeça de dragão que brande um machado pesado (1 Tributo).' },
+    { id: 'j7', icon: '👹', name: 'Garoozis', type: 'monster', subType: 'normal', level: 5, atk: 1800, def: 1500, attr: 'FIRE', desc: 'Guerreiro com cabeça de dragão que brande um machado pesado (1 Tributo).' },
+    { id: 'j11', icon: '🐢', name: 'Tartaruga Catapulta', type: 'monster', subType: 'normal', level: 5, atk: 1000, def: 2000, attr: 'WATER', desc: 'Tartaruga blindada com catapulta nas costas (1 Tributo).' },
+    { id: 'j2', icon: '🪓', name: 'Machado Tigre', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1100, attr: 'EARTH', desc: 'Besta guerreira que empunha um machado gigante.' },
+    { id: 'j2', icon: '🪓', name: 'Machado Tigre', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1100, attr: 'EARTH', desc: 'Besta guerreira que empunha um machado gigante.' },
+    { id: 'j3', icon: '🐊', name: 'Jacaré Espadachim', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Guerreiro réptil mestre no manejo da espada.' },
+    { id: 'j3', icon: '🐊', name: 'Jacaré Espadachim', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Guerreiro réptil mestre no manejo da espada.' },
+    { id: 'j4', icon: '🐲', name: 'Dragão Bebê', type: 'monster', subType: 'normal', level: 3, atk: 1200, def: 700, attr: 'WIND', desc: 'Muito mais do que apenas uma criança, guarda poder oculto.' },
+    { id: 'j4', icon: '🐲', name: 'Dragão Bebê', type: 'monster', subType: 'normal', level: 3, atk: 1200, def: 700, attr: 'WIND', desc: 'Muito mais do que apenas uma criança, guarda poder oculto.' },
+    { id: 'j5', icon: '🗡️', name: 'Espadachim de Landstar', type: 'monster', subType: 'normal', level: 3, atk: 500, def: 1200, attr: 'EARTH', desc: 'Pequeno guerreiro corajoso de habilidades misteriosas.' },
+    { id: 'j5', icon: '🗡️', name: 'Espadachim de Landstar', type: 'monster', subType: 'normal', level: 3, atk: 500, def: 1200, attr: 'EARTH', desc: 'Pequeno guerreiro corajoso de habilidades misteriosas.' },
+    { id: 'j6', icon: '⚔️', name: 'Kojikocy', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Caçador humano com força capaz de esmagar pedras.' },
+    { id: 'j6', icon: '⚔️', name: 'Kojikocy', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Caçador humano com força capaz de esmagar pedras.' },
+    { id: 'j8', icon: '🛡️', name: 'Guerreiro Masaki', type: 'monster', subType: 'normal', level: 4, atk: 1100, def: 1100, attr: 'EARTH', desc: 'Espadachim lendário que derrotou cem inimigos.' },
+    { id: 'j8', icon: '🛡️', name: 'Guerreiro Masaki', type: 'monster', subType: 'normal', level: 4, atk: 1100, def: 1100, attr: 'EARTH', desc: 'Espadachim lendário que derrotou cem inimigos.' },
+    { id: 'j9', icon: '🐺', name: 'Lobisomem Feroz', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1200, attr: 'EARTH', desc: 'Fera da floresta que caça sob a lua cheia.' },
+    { id: 'j9', icon: '🐺', name: 'Lobisomem Feroz', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1200, attr: 'EARTH', desc: 'Fera da floresta que caça sob a lua cheia.' },
+    { id: 'j10', icon: '🦖', name: 'Uraby', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 800, attr: 'EARTH', desc: 'Dinossauro veloz que dilacera presas com garras afiadas.' },
+    { id: 'j10', icon: '🦖', name: 'Uraby', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 800, attr: 'EARTH', desc: 'Dinossauro veloz que dilacera presas com garras afiadas.' },
+    { id: 'j14', icon: '🔥', name: 'Manipulador de Chamas', type: 'monster', subType: 'normal', level: 3, atk: 900, def: 1000, attr: 'FIRE', desc: 'Mago pirotécnico usado para fundir o Espadachim das Chamas.' },
+    { id: 'j14', icon: '🔥', name: 'Manipulador de Chamas', type: 'monster', subType: 'normal', level: 3, atk: 900, def: 1000, attr: 'FIRE', desc: 'Mago pirotécnico usado para fundir o Espadachim das Chamas.' },
+    { id: 'j15', icon: '🦏', name: 'Rinoceronte Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1300, attr: 'EARTH', desc: 'Fera da savana que derruba qualquer defesa.' },
+    { id: 'j16', icon: '🐆', name: 'Leopardo Caçador', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1200, attr: 'EARTH', desc: 'Predador ágil das florestas densas.' },
+    { id: 'j17', icon: '🦍', name: 'Gorila Gigante', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1400, attr: 'EARTH', desc: 'Besta primata de força descomunal.' },
+    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito] Manipulador das engrenagens do tempo e da fusão.' },
+    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito] Manipulador das engrenagens do tempo e da fusão.' },
+    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's2', icon: '🕳️', name: 'Buraco Negro', type: 'spell', subType: 'normal', effect: 'destroy_all', desc: 'Destrói todos os monstros no campo.' },
+    { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
+    { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
+    { id: 's9', icon: '🌲', name: 'Floresta', type: 'spell', subType: 'field', fieldTheme: 'forest', effect: 'field_forest', desc: 'Campo 1999: Monstros EARTH ganham +300 ATK/DEF.' },
+    { id: 's9', icon: '🌲', name: 'Floresta', type: 'spell', subType: 'field', fieldTheme: 'forest', effect: 'field_forest', desc: 'Campo 1999: Monstros EARTH ganham +300 ATK/DEF.' },
+    { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+  ],
+
+  MAI: [
+    { id: 'm1', icon: '🪶', name: 'Lady Harpia', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'WIND', desc: 'Guerreira alada veloz como o vento do Reino dos Duelistas.' },
+    { id: 'm1', icon: '🪶', name: 'Lady Harpia', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'WIND', desc: 'Guerreira alada veloz como o vento do Reino dos Duelistas.' },
+    { id: 'm1', icon: '🪶', name: 'Lady Harpia', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'WIND', desc: 'Guerreira alada veloz como o vento do Reino dos Duelistas.' },
+    { id: 'm4', icon: '🦚', name: 'Pássaro Carmesim', type: 'monster', subType: 'normal', level: 6, atk: 2300, def: 1800, attr: 'FIRE', desc: 'Ave gigante envolta em chamas cortantes (1 Tributo).' },
+    { id: 'm4', icon: '🦚', name: 'Pássaro Carmesim', type: 'monster', subType: 'normal', level: 6, atk: 2300, def: 1800, attr: 'FIRE', desc: 'Ave gigante envolta em chamas cortantes (1 Tributo).' },
+    { id: 'm10', icon: '🐍', name: 'Dragão de Duas Cabeças', type: 'monster', subType: 'normal', level: 6, atk: 2200, def: 1700, attr: 'WIND', desc: 'Dragão feroz que ataca com duas mandíbulas (1 Tributo).' },
+    { id: 'm5', icon: '🦢', name: 'Pássaro Caveira Vermelho', type: 'monster', subType: 'normal', level: 4, atk: 1550, def: 1200, attr: 'WIND', desc: 'Ave predadora que mergulha dos céus sobre suas presas.' },
+    { id: 'm5', icon: '🦢', name: 'Pássaro Caveira Vermelho', type: 'monster', subType: 'normal', level: 4, atk: 1550, def: 1200, attr: 'WIND', desc: 'Ave predadora que mergulha dos céus sobre suas presas.' },
+    { id: 'm6', icon: '🧚', name: 'Dragão Alado Guardião', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'WIND', desc: 'Dragão guardião dos céus e das fortalezas antigas.' },
+    { id: 'm6', icon: '🧚', name: 'Dragão Alado Guardião', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'WIND', desc: 'Dragão guardião dos céus e das fortalezas antigas.' },
+    { id: 'm7', icon: '🗡️', name: 'Guerreira Amazona', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1300, attr: 'EARTH', desc: 'Lutadora destemida treinada nas selvas antigas.' },
+    { id: 'm7', icon: '🗡️', name: 'Guerreira Amazona', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1300, attr: 'EARTH', desc: 'Lutadora destemida treinada nas selvas antigas.' },
+    { id: 'm8', icon: '🦉', name: 'Coruja Mística', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1400, attr: 'WIND', desc: 'Ave sábia que enxerga através das ilusões.' },
+    { id: 'm8', icon: '🦉', name: 'Coruja Mística', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1400, attr: 'WIND', desc: 'Ave sábia que enxerga através das ilusões.' },
+    { id: 'm9', icon: '🧝‍♀️', name: 'Elfa Mística', type: 'monster', subType: 'normal', level: 4, atk: 800, def: 2000, attr: 'LIGHT', desc: 'Elfa delicada que protege aliados com bênçãos sagradas.' },
+    { id: 'm9', icon: '🧝‍♀️', name: 'Elfa Mística', type: 'monster', subType: 'normal', level: 4, atk: 800, def: 2000, attr: 'LIGHT', desc: 'Elfa delicada que protege aliados com bênçãos sagradas.' },
+    { id: 'm11', icon: '🐆', name: 'Tigre Alado', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1000, attr: 'WIND', desc: 'Fera alada que golpeia com garras supersônicas.' },
+    { id: 'm11', icon: '🐆', name: 'Tigre Alado', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1000, attr: 'WIND', desc: 'Fera alada que golpeia com garras supersônicas.' },
+    { id: 'm13', icon: '🦅', name: 'Falcão do Vento', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1100, attr: 'WIND', desc: 'Ave de rapina que cria furacões com suas asas.' },
+    { id: 'm13', icon: '🦅', name: 'Falcão do Vento', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1100, attr: 'WIND', desc: 'Ave de rapina que cria furacões com suas asas.' },
+    { id: 'm14', icon: '🦋', name: 'Borboleta Mística', type: 'monster', subType: 'normal', level: 3, atk: 900, def: 1200, attr: 'WIND', desc: 'Criatura encantada que espalha pólen sonífero.' },
+    { id: 'm14', icon: '🦋', name: 'Borboleta Mística', type: 'monster', subType: 'normal', level: 3, atk: 900, def: 1200, attr: 'WIND', desc: 'Criatura encantada que espalha pólen sonífero.' },
+    { id: 'm15', icon: '🕊️', name: 'Pombo Celestial', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 1000, attr: 'LIGHT', desc: 'Mensageiro alado dos templos elevados.' },
+    { id: 'm15', icon: '🕊️', name: 'Pombo Celestial', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 1000, attr: 'LIGHT', desc: 'Mensageiro alado dos templos elevados.' },
+    { id: 'm16', icon: '🪽', name: 'Valquíria Alada', type: 'monster', subType: 'normal', level: 4, atk: 1450, def: 1350, attr: 'LIGHT', desc: 'Guerreira celestial que domina os ventos.' },
+    { id: 'm17', icon: '🐲', name: 'Serpente Alada', type: 'monster', subType: 'normal', level: 5, atk: 1900, def: 1600, attr: 'WIND', desc: 'Dragão serpentino dos céus tempestuosos (1 Tributo).' },
+    { id: 'm2', icon: '🦅', name: 'Irmãs de Lady Harpia', type: 'monster', subType: 'effect', level: 6, atk: 1950, def: 2100, attr: 'WIND', desc: '[Efeito] Trio letal das harpias dos céus (1 Tributo).' },
+    { id: 'm3', icon: '🐲', name: 'Dragão de Estimação da Harpia', type: 'monster', subType: 'effect', level: 7, atk: 2000, def: 2500, attr: 'WIND', desc: '[Efeito] Dragão guardião fiel das harpias (2 Tributos).' },
+    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 's6', icon: '⚡', name: 'Raigeki', type: 'spell', subType: 'normal', effect: 'destroy_opp_monsters', desc: 'Destrói todos os monstros controlados pelo seu oponente.' },
+    { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
+    { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
+    { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
+    { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
+    { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
+    { id: 't3', icon: '🛢️', name: 'Cilindro Mágico', type: 'trap', subType: 'normal', effect: 'magic_cylinder', desc: 'Nega o ataque e causa dano igual ao ATK do atacante.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+  ]
+};
+
+/* ============================================================
+   FUSÕES — Extra Deck (5 cartas) compartilhado.
+   Antes este array NÃO era exposto por createDeck().
+   ============================================================ */
 const FUSION_MONSTERS = [
-  { id: 'f1', name: 'Dragão Milenar', type: 'monster', subType: 'fusion', level: 7, atk: 2400, def: 2000, attr: 'WIND', desc: '[Fusão] Dragão Bebê + Mago do Tempo (ou quaisquer 2 monstros).' },
-  { id: 'f2', name: 'Cavaleiro Negro do Caos', type: 'monster', subType: 'fusion', level: 8, atk: 2800, def: 2100, attr: 'DARK', desc: '[Fusão] Guerreiro supremo nascido da Polimerização de 2 monstros.' }
+  { id: 'f1', icon: '🐲', name: 'Dragão Milenar',               type: 'monster', subType: 'fusion', level: 7,  atk: 2400, def: 2000, attr: 'WIND',  desc: '[Fusão 1999] Dragão Bebê + Mago do Tempo (ou 2 monstros).' },
+  { id: 'f2', icon: '👑', name: 'Dragão Supremo de Olhos Azuis', type: 'monster', subType: 'fusion', level: 12, atk: 4500, def: 3800, attr: 'LIGHT', desc: '[Fusão 1999] A forma definitiva do Dragão Branco!' },
+  { id: 'f3', icon: '⚡', name: 'Dragão Caveira Negro',          type: 'monster', subType: 'fusion', level: 9,  atk: 3200, def: 2500, attr: 'DARK',  desc: '[Fusão 1999] Caveira Invocada + Dragão Negro.' },
+  { id: 'f4', icon: '🗡️', name: 'Espadachim das Chamas',        type: 'monster', subType: 'fusion', level: 5,  atk: 1800, def: 1600, attr: 'FIRE',  desc: '[Fusão 1999] Guerreiro Masaki + Manipulador de Chamas.' },
+  { id: 'f5', icon: '🐉', name: 'Gaia, o Campeão Dragão',        type: 'monster', subType: 'fusion', level: 7,  atk: 2600, def: 2100, attr: 'WIND',  desc: '[Fusão 1999] Gaia, o Cavaleiro Feroz + Maldição do Dragão.' }
 ];
 
-function createDeck() {
-  const deck = [];
-  CARD_DATABASE.forEach(card => {
-    deck.push({ ...card, uid: card.id + '_' + Math.random().toString(36).substr(2, 5) });
-  });
-  return deck.sort(() => Math.random() - 0.5);
+/* ============================================================
+   UID único — antes usava .substr(2,4) (deprecated) e podia
+   colidir em raras execuções. Agora é substring + counter.
+   ============================================================ */
+let _uidCounter = 0;
+function _makeUid(cardId) {
+  _uidCounter++;
+  return cardId + '_' + _uidCounter + '_' + Math.random().toString(36).substring(2, 6);
 }
+
+/* ============================================================
+   Shuffle Fisher-Yates — substitui o sort(()=>Math.random()-0.5)
+   enviesado.
+   ============================================================ */
+function _shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ============================================================
+   createDeck — retorna as 40 cartas do main deck, com uid único,
+   já embaralhado. Valida contagem.
+   ============================================================ */
+function createDeck(deckKey = 'YUGI') {
+  const list = DECK_RECIPES[deckKey];
+  if (!list) {
+    console.warn('[cards] Deck desconhecido:', deckKey, '— usando YUGI.');
+  }
+  const source = list || DECK_RECIPES.YUGI;
+
+  if (source.length !== 40) {
+    console.warn(`[cards] Deck ${deckKey} tem ${source.length} cartas (esperado 40).`);
+  }
+
+  const deck = source.map(card => ({ ...card, uid: _makeUid(card.id) }));
+  return _shuffle(deck);
+}
+
+/* ============================================================
+   createExtraDeck — NOVO. Retorna as 5 fusões prontas para
+   ir para a Extra Deck. Sem isto, Polimerização não tem alvo.
+   ============================================================ */
+function createExtraDeck() {
+  return FUSION_MONSTERS.map(card => ({ ...card, uid: _makeUid(card.id) }));
+}
+
+/* ============================================================
+   Lookup por id (útil para o engine resolver fusões via
+   FUSION_MONSTERS.find(f => f.id === 'f1') etc.)
+   ============================================================ */
+const ALL_CARDS_BY_ID = (() => {
+  const map = {};
+  for (const key of Object.keys(DECK_RECIPES)) {
+    for (const card of DECK_RECIPES[key]) {
+      // Não sobrescreve: se o mesmo id aparecer em decks diferentes,
+      // mantemos o primeiro (as cartas são equivalentes).
+      if (!map[card.id]) map[card.id] = card;
+    }
+  }
+  for (const card of FUSION_MONSTERS) map[card.id] = card;
+  return map;
+})();
+
+/* Exposição global para scripts clássicos (não-modules) */
+window.CHARACTER_PROFILES = CHARACTER_PROFILES;
+window.DECK_RECIPES       = DECK_RECIPES;
+window.FUSION_MONSTERS    = FUSION_MONSTERS;
+window.ALL_CARDS_BY_ID    = ALL_CARDS_BY_ID;
+window.createDeck         = createDeck;
+window.createExtraDeck    = createExtraDeck;
