@@ -22,16 +22,10 @@ function escapeHTML(str) {
   })[ch]);
 }
 
-/* ============================================================
-   HELPERS INTERNOS — usados pelas três funções construtoras
-   ============================================================ */
-
-// true para cartas de fusão (monstro ou feitiço de fusão)
 function isFusionSubType(card) {
   return !!card && (card.subType === 'fusion' || card.subType === 'fusion_spell');
 }
 
-// Rótulo de estrelas/tipo (ex: "★★★★", "FUSÃO", "MAGIA", "ARMADILHA")
 function getStarsLabel(card) {
   if (!card) return '';
   if (card.type === 'monster' && card.level) {
@@ -44,27 +38,22 @@ function getStarsLabel(card) {
   return '';
 }
 
-// Texto de stats (ex: "3000/2500", "FUSÃO", "MAGIA")
 function getStatsText(card) {
   if (!card) return '';
   if (card.type === 'monster') {
     const atk = card.atk != null ? card.atk : '?';
     const def = card.def != null ? card.def : '?';
-    return atk + '/' + def;
+    return 'ATK/' + atk + '  DEF/' + def;
   }
   if (isFusionSubType(card)) return 'FUSÃO';
   return String(card.type || '').toUpperCase();
 }
 
-// Nome com fallback seguro
 function getCardName(card) {
   const raw = card && card.name != null ? card.name : '???';
   return escapeHTML(raw);
 }
 
-/* ============================================================
-   RARIDADE — holografia em cartas icônicas
-   ============================================================ */
 function isRareCard(card) {
   if (!card) return false;
   if (isFusionSubType(card)) return true;
@@ -79,9 +68,6 @@ function isRareCard(card) {
   return iconic.includes(card.name);
 }
 
-/* ============================================================
-   CARD HTML — hand card (pequeno, na mão)
-   ============================================================ */
 function getHandCardHTML(card) {
   if (!card) return '';
 
@@ -94,8 +80,12 @@ function getHandCardHTML(card) {
     ? '<div class="card-stars">' + starsLabel + '</div>'
     : '';
 
+  const shortStats = card.type === 'monster'
+    ? (card.atk + '/' + card.def)
+    : (isFusionSubType(card) ? 'FUSÃO' : String(card.type || '').toUpperCase());
+
   const art = '<div class="card-art">' + (card.icon || '𓂀') + '</div>';
-  const stats = '<div class="card-stats">' + escapeHTML(getStatsText(card)) + '</div>';
+  const stats = '<div class="card-stats">' + escapeHTML(shortStats) + '</div>';
   const holo = isRareCard(card) ? '<div class="card-holo"></div>' : '';
 
   return '' +
@@ -109,9 +99,6 @@ function getHandCardHTML(card) {
     holo;
 }
 
-/* ============================================================
-   SLOT HTML — monstro no campo
-   ============================================================ */
 function getSlotCardHTML(monster, atk, def, pos, isFaceDown) {
   if (!monster) return '';
 
@@ -139,9 +126,6 @@ function getSlotCardHTML(monster, atk, def, pos, isFaceDown) {
     holo;
 }
 
-/* ============================================================
-   PREVIEW HTML — modal de carta (grande)
-   ============================================================ */
 function getPreviewCardHTML(card) {
   if (!card) return '';
 
@@ -152,9 +136,10 @@ function getPreviewCardHTML(card) {
   const starsText = getStarsLabel(card);
   const statsText = getStatsText(card);
   const holo = isRareCard(card) ? '<div class="card-holo"></div>' : '';
+  const rawDesc = card.desc || card.description || '';
 
-  const desc = card.description
-    ? '<div class="preview-desc">' + escapeHTML(card.description) + '</div>'
+  const desc = rawDesc
+    ? '<div class="preview-lore">' + escapeHTML(rawDesc) + '</div>'
     : '';
 
   return '' +
@@ -164,7 +149,7 @@ function getPreviewCardHTML(card) {
     '</div>' +
     '<div class="preview-stars">' + starsText + '</div>' +
     '<div class="preview-art">' + (card.icon || '𓂀') + '</div>' +
-    '<div class="preview-stats">' + escapeHTML(statsText) + '</div>' +
     desc +
+    '<div class="preview-footer">' + escapeHTML(statsText) + '</div>' +
     holo;
 }

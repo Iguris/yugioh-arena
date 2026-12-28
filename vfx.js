@@ -1,8 +1,8 @@
 /* ============================================================
-   VFX PACK — feedback visual, setas de ataque e indicadores (Revisado)
+   VFX PACK — Efeitos Cinematográficos Completos (1999 Arena)
    ============================================================ */
 
-const SVG_NS = 'http://w3.org';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const _renderedCardUids = new Set();
 let _lastPhaseShown = null;
 let _hoverTargetEl = null;
@@ -15,12 +15,492 @@ function _resetVFXState() {
   _lastPhaseShown = null;
   vfxClearAttackPreview();
   _clearAttackExec();
+
+  const container = document.getElementById('game-container');
+  if (!container) return;
+  container.querySelectorAll(
+    '.vfx-fx-anchor, .vfx-energy-orb, .vfx-arena-wave, .vfx-turn-banner, .vfx-duel-banner, .vfx-finish-overlay, .phase-banner'
+  ).forEach(el => el.remove());
+}
+
+function _triggerScreenShake(heavy = false) {
+  const container = document.getElementById('game-container');
+  if (!container) return;
+  const cls = heavy ? 'vfx-shake-heavy' : 'vfx-shake';
+  container.classList.remove('vfx-shake', 'vfx-shake-heavy');
+  void container.offsetWidth;
+  container.classList.add(cls);
+  setTimeout(() => container.classList.remove(cls), heavy ? 520 : 340);
+}
+
+function _getSlotElement(owner, slotIdx, zoneType = 'monster') {
+  if (zoneType === 'arena') {
+    return document.querySelector('.arena-3d-board') || document.getElementById('game-container');
+  }
+  if (slotIdx === null || slotIdx === undefined) {
+    if (zoneType === 'st') {
+      return document.getElementById((owner === 'player' ? 'player-' : 'opp-') + 'st-field');
+    }
+    return document.getElementById(owner + '-info-bar');
+  }
+  const prefix = owner === 'player' ? 'player-' : 'opp-';
+  const fieldId = zoneType === 'st' ? prefix + 'st-field' : prefix + 'monster-field';
+  const field = document.getElementById(fieldId);
+  if (!field) return null;
+  const slots = field.querySelectorAll('.slot');
+  return slots[slotIdx] || field;
+}
+
+function _getCenterRelative(el, container) {
+  const cRect = container.getBoundingClientRect();
+  const eRect = el.getBoundingClientRect();
+  return {
+    x: (eRect.left - cRect.left) + (eRect.width / 2),
+    y: (eRect.top - cRect.top) + (eRect.height / 2)
+  };
+}
+
+function _spawnFieldEffect(owner, slotIdx, zoneType, htmlContent, duration = 900) {
+  const container = document.getElementById('game-container');
+  if (!container) return;
+
+  const targetEl = _getSlotElement(owner, slotIdx, zoneType) || container;
+  const pos = _getCenterRelative(targetEl, container);
+
+  const fx = document.createElement('div');
+  fx.className = 'vfx-fx-anchor';
+  fx.style.left = pos.x + 'px';
+  fx.style.top = pos.y + 'px';
+  fx.innerHTML = htmlContent;
+
+  container.appendChild(fx);
+  setTimeout(() => {
+    if (fx.parentNode) fx.remove();
+  }, duration);
+}
+
+function _spawnEnergyOrb(fromEl, toEl, color = '#fde047', iconChar = '✦', duration = 520) {
+  const container = document.getElementById('game-container');
+  if (!container || !fromEl || !toEl) return;
+
+  const p1 = _getCenterRelative(fromEl, container);
+  const p2 = _getCenterRelative(toEl, container);
+
+  const orb = document.createElement('div');
+  orb.className = 'vfx-energy-orb';
+  orb.style.left = p1.x + 'px';
+  orb.style.top = p1.y + 'px';
+  orb.style.setProperty('--tx', (p2.x - p1.x) + 'px');
+  orb.style.setProperty('--ty', (p2.y - p1.y) + 'px');
+  orb.style.setProperty('--orb-color', color);
+  orb.style.setProperty('--orb-dur', duration + 'ms');
+  orb.textContent = iconChar;
+
+  container.appendChild(orb);
+  setTimeout(() => {
+    if (orb.parentNode) orb.remove();
+  }, duration + 80);
+}
+
+/* --- 0. INÍCIO DE DUELO & BANNER DE TURNO --- */
+function vfxDuelStart() {
+  const container = document.getElementById('game-container');
+  if (!container) return;
+
+  const banner = document.createElement('div');
+  banner.className = 'vfx-duel-banner';
+  banner.innerHTML = `
+    <div class="vfx-duel-ring"></div>
+    <div class="vfx-duel-sub">REGRAS OFICIAIS 1999</div>
+    <div class="vfx-duel-title">HORA DO DUELO!</div>
+  `;
+  container.appendChild(banner);
+  requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('show')));
+  setTimeout(() => {
+    banner.classList.remove('show');
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 380);
+  }, 1150);
+}
+
+function vfxTurnBanner(owner, turnNum) {
+  const container = document.getElementById('game-container');
+  if (!container) return;
+
+  container.querySelectorAll('.vfx-turn-banner').forEach(el => el.remove());
+
+  const isPlayer = owner === 'player';
+  const label = typeof getSideLabel === 'function'
+    ? getSideLabel(owner).toUpperCase()
+    : (isPlayer ? 'SEU TURNO' : 'OPONENTE');
+
+  const banner = document.createElement('div');
+  banner.className = 'vfx-turn-banner ' + (isPlayer ? 'self' : 'opp');
+  banner.innerHTML = `
+    <span class="vfx-tb-turn">TURNO ${turnNum}</span>
+    <span class="vfx-tb-owner">${label}</span>
+  `;
+  container.appendChild(banner);
+  requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('show')));
+  setTimeout(() => {
+    banner.classList.remove('show');
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 340);
+  }, 920);
+}
+
+/* --- 0B. COMPRA & DESCARTE DE CARTA --- */
+function vfxCinematicDraw(owner) {
+  const deckEl = document.getElementById(owner + '-deck-count');
+  const targetEl = owner === 'player'
+    ? document.getElementById('player-hand')
+    : document.getElementById('opp-hand-count');
+
+  _spawnEnergyOrb(deckEl, targetEl, owner === 'player' ? '#00f3ff' : '#ff007f', '𓂀', 460);
+}
+
+function vfxCinematicDiscard(owner) {
+  const fromEl = owner === 'player'
+    ? document.getElementById('player-hand')
+    : document.getElementById('opp-hand-count');
+  const gyEl = document.getElementById(owner + '-gy-count');
+
+  _spawnEnergyOrb(fromEl, gyEl, '#a855f7', '💀', 520);
+}
+
+/* --- 1. INVOCAÇÃO / TRIBUTO / SETAR --- */
+function vfxCinematicSummon(owner, slotIdx, isRare = false, tributeSlots = []) {
+  const targetSlot = _getSlotElement(owner, slotIdx, 'monster');
+
+  if (Array.isArray(tributeSlots) && tributeSlots.length > 0) {
+    tributeSlots.forEach(tIdx => {
+      const fromSlot = _getSlotElement(owner, tIdx, 'monster');
+      _spawnFieldEffect(
+        owner,
+        tIdx,
+        'monster',
+        `<div class="vfx-tribute-flame"><div class="vfx-tribute-core"></div></div>`,
+        720
+      );
+      _spawnEnergyOrb(fromSlot, targetSlot, '#ffae00', '🔥', 480);
+    });
+  }
+
+  const delay = tributeSlots.length > 0 ? 220 : 0;
+  setTimeout(() => {
+    _spawnFieldEffect(
+      owner,
+      slotIdx,
+      'monster',
+      `<div class="vfx-summon-pillar ${isRare ? 'rare' : ''}">
+         <div class="vfx-pillar-beam"></div>
+         <div class="vfx-pillar-ring"></div>
+       </div>`,
+      950
+    );
+    if (isRare) _triggerScreenShake(false);
+  }, delay);
+}
+
+function vfxCinematicSetST(owner, slotIdx) {
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    'st',
+    `<div class="vfx-set-lock">
+       <div class="vfx-set-diamond"></div>
+       <div class="vfx-set-tag">SET</div>
+     </div>`,
+    780
+  );
+}
+
+/* --- 2. POSIÇÃO (ATK / DEF) & FLIP --- */
+function vfxCinematicPosition(owner, slotIdx, newPos) {
+  if (newPos === 'DEF') {
+    vfxCinematicDefense(owner, slotIdx, 'DEFESA!');
+    return;
+  }
+  if (typeof playSound === 'function') playSound('summon');
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    'monster',
+    `<div class="vfx-atk-stance">
+       <div class="vfx-atk-aura"></div>
+       <div class="vfx-action-tag atk">ATAQUE!</div>
+     </div>`,
+    850
+  );
+}
+
+function vfxCinematicDefense(owner, slotIdx, labelText = 'DEFESA!') {
+  if (typeof playSound === 'function') playSound('defense');
+
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    'monster',
+    `<div class="vfx-shield-dome">
+       <div class="vfx-shield-hex"></div>
+       <div class="vfx-shield-ripple"></div>
+       <div class="vfx-action-tag shield">${labelText}</div>
+     </div>`,
+    950
+  );
+}
+
+function vfxCinematicFlip(owner, slotIdx, cardName = '') {
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    'monster',
+    `<div class="vfx-flip-burst">
+       <div class="vfx-flip-ring"></div>
+       <div class="vfx-action-tag flip">FLIP!</div>
+     </div>`,
+    900
+  );
+
+  if (cardName === 'Mago do Tempo') {
+    _spawnFieldEffect(
+      owner,
+      slotIdx,
+      'arena',
+      `<div class="vfx-time-wizard">⏰</div>`,
+      1100
+    );
+  }
+}
+
+/* --- 3. ATAQUE CINEMATOGRÁFICO (Raio + Corte + Tremor) --- */
+function vfxCinematicAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '', intercepted = false) {
+  if (typeof playSound === 'function') playSound('attack');
+
+  vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText);
+
+  if (intercepted) {
+    setTimeout(() => {
+      _spawnFieldEffect(
+        atkOwner,
+        atkSlot,
+        'monster',
+        `<div class="vfx-action-tag shield">NEGADO!</div>`,
+        750
+      );
+    }, 160);
+    return;
+  }
+
+  setTimeout(() => {
+    _spawnFieldEffect(
+      defOwner,
+      defSlot,
+      'monster',
+      `<div class="vfx-slash-burst ${defSlot === null || defSlot === undefined ? 'direct' : ''}">
+         <div class="vfx-slash-line s1"></div>
+         <div class="vfx-slash-line s2"></div>
+         <div class="vfx-impact-ring"></div>
+       </div>`,
+      750
+    );
+    _triggerScreenShake(defSlot === null || defSlot === undefined);
+  }, 160);
+}
+
+/* --- 4. EFEITO DE MAGIA CINEMATOGRÁFICO --- */
+function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) {
+  if (typeof playSound === 'function') playSound('spell');
+
+  const isGlobal = slotIdx === null || slotIdx === undefined;
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    isGlobal ? 'arena' : 'st',
+    `<div class="vfx-magic-circle">
+       <div class="vfx-magic-ring outer"></div>
+       <div class="vfx-magic-ring inner"></div>
+       <div class="vfx-magic-star">✦</div>
+     </div>`,
+    1100
+  );
+
+  if (effectType === 'destroy_opp_monsters' && Array.isArray(targets)) {
+    // Raigeki: raios nos monstros atingidos
+    targets.forEach((t, idx) => {
+      setTimeout(() => {
+        _spawnFieldEffect(
+          t.owner,
+          t.slot,
+          'monster',
+          `<div class="vfx-lightning-bolt">⚡</div>`,
+          750
+        );
+      }, idx * 80);
+    });
+    _triggerScreenShake(true);
+  } else if (effectType === 'destroy_all') {
+    // Buraco Negro: singularidade no centro do campo
+    _spawnFieldEffect(
+      owner,
+      null,
+      'arena',
+      `<div class="vfx-black-hole">
+         <div class="vfx-bh-ring"></div>
+         <div class="vfx-bh-core"></div>
+       </div>`,
+      1150
+    );
+    _triggerScreenShake(true);
+  } else if (effectType === 'destroy_lowest' && targets.length > 0) {
+    // Fissura
+    targets.forEach(t => {
+      _spawnFieldEffect(
+        t.owner,
+        t.slot,
+        'monster',
+        `<div class="vfx-fissure-crack"></div>`,
+        850
+      );
+    });
+    _triggerScreenShake(false);
+  } else if (effectType === 'heal_1000') {
+    _spawnFieldEffect(
+      owner,
+      null,
+      'monster',
+      `<div class="vfx-heal-halo">✨ +1000 LP ✨</div>`,
+      950
+    );
+  } else if (effectType && effectType.startsWith('field_')) {
+    const container = document.getElementById('game-container');
+    if (container) {
+      const wave = document.createElement('div');
+      wave.className = 'vfx-arena-wave ' + effectType;
+      container.appendChild(wave);
+      setTimeout(() => { if (wave.parentNode) wave.remove(); }, 1050);
+    }
+    _triggerScreenShake(false);
+  }
+}
+
+/* --- 5. EFEITO DE ARMADILHA CINEMATOGRÁFICO --- */
+function vfxCinematicTrap(owner, slotIdx, effectType = 'normal', extra = {}) {
+  if (typeof playSound === 'function') playSound('trap');
+
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    'st',
+    `<div class="vfx-trap-snap">
+       <div class="vfx-trap-pulse"></div>
+       <div class="vfx-trap-cross c1"></div>
+       <div class="vfx-trap-cross c2"></div>
+     </div>`,
+    1050
+  );
+
+  if (effectType === 'mirror_force') {
+    _spawnFieldEffect(
+      owner,
+      null,
+      'arena',
+      `<div class="vfx-mirror-barrier"></div>`,
+      950
+    );
+  } else if (effectType === 'magic_cylinder' && extra.atkOwner) {
+    const trapEl = _getSlotElement(owner, slotIdx, 'st');
+    const atkLpEl = document.getElementById(extra.atkOwner + '-info-bar');
+    _spawnEnergyOrb(trapEl, atkLpEl, '#ff007f', '🛢️', 550);
+  } else if (effectType === 'trap_hole' && extra.targetOwner && extra.targetSlot != null) {
+    _spawnFieldEffect(
+      extra.targetOwner,
+      extra.targetSlot,
+      'monster',
+      `<div class="vfx-black-hole small"><div class="vfx-bh-core"></div></div>`,
+      850
+    );
+  }
+
+  _triggerScreenShake(false);
+}
+
+/* --- 6. EFEITO DE FUSÃO CINEMATOGRÁFICO --- */
+function vfxCinematicFusion(owner, slotIdx, materialSources = []) {
+  if (typeof playSound === 'function') playSound('fusion');
+
+  const targetEl = _getSlotElement(owner, slotIdx, 'monster');
+  const handEl = owner === 'player'
+    ? document.getElementById('player-hand')
+    : document.getElementById('opp-hand-count');
+
+  if (Array.isArray(materialSources)) {
+    materialSources.forEach(mat => {
+      const fromEl = mat.src === 'field'
+        ? _getSlotElement(owner, mat.idx, 'monster')
+        : handEl;
+      _spawnEnergyOrb(fromEl, targetEl, '#c084fc', '🌀', 560);
+    });
+  }
+
+  setTimeout(() => {
+    _spawnFieldEffect(
+      owner,
+      slotIdx,
+      'monster',
+      `<div class="vfx-fusion-vortex">
+         <div class="vfx-fusion-spiral"></div>
+         <div class="vfx-fusion-core"></div>
+         <div class="vfx-fusion-flare"></div>
+       </div>`,
+      1300
+    );
+    _triggerScreenShake(true);
+  }, materialSources.length > 0 ? 180 : 0);
+}
+
+/* --- 7. DESTRUIÇÃO DE CARTA --- */
+function vfxCinematicDestroy(owner, slotIdx, zoneType = 'monster') {
+  if (typeof playSound === 'function') playSound('destroy');
+
+  _spawnFieldEffect(
+    owner,
+    slotIdx,
+    zoneType,
+    `<div class="vfx-destroy-blast">
+       <div class="vfx-blast-wave"></div>
+       <div class="vfx-shard sh1"></div>
+       <div class="vfx-shard sh2"></div>
+       <div class="vfx-shard sh3"></div>
+       <div class="vfx-shard sh4"></div>
+       <div class="vfx-shard sh5"></div>
+       <div class="vfx-shard sh6"></div>
+     </div>`,
+    850
+  );
+  _triggerScreenShake(true);
+}
+
+/* --- 8. VITÓRIA / DERROTA --- */
+function vfxDuelFinish(won) {
+  const container = document.getElementById('game-container');
+  if (!container) return;
+
+  const ov = document.createElement('div');
+  ov.className = 'vfx-finish-overlay ' + (won ? 'win' : 'lose');
+  ov.innerHTML = `<div class="vfx-finish-burst"></div>`;
+  container.appendChild(ov);
+  setTimeout(() => {
+    if (ov.parentNode) ov.remove();
+  }, 1600);
 }
 
 /* --- Números de dano flutuantes --- */
 function vfxDamageNumber(owner, amount) {
   const num = Number(amount);
   if (!owner || !num) return;
+
+  if (num < 0 && typeof playSound === 'function') {
+    playSound('damage');
+  }
 
   const bar = document.getElementById(owner + '-info-bar');
   if (!bar) return;
@@ -116,26 +596,6 @@ function vfxAnimateNewCards(elId, side) {
 /* ============================================================
    SETAS E INDICADORES DE ATAQUE (Battle Phase)
    ============================================================ */
-
-function _getSlotElement(owner, slotIdx) {
-  if (slotIdx === null || slotIdx === undefined) {
-    return document.getElementById(owner + '-info-bar');
-  }
-  const fieldId = owner === 'player' ? 'player-monster-field' : 'opp-monster-field';
-  const field = document.getElementById(fieldId);
-  if (!field) return null;
-  const slots = field.querySelectorAll('.slot');
-  return slots[slotIdx] || null;
-}
-
-function _getCenterRelative(el, container) {
-  const cRect = container.getBoundingClientRect();
-  const eRect = el.getBoundingClientRect();
-  return {
-    x: (eRect.left - cRect.left) + (eRect.width / 2),
-    y: (eRect.top - cRect.top) + (eRect.height / 2)
-  };
-}
 
 function _ensureAttackSVG(container, id) {
   let svg = document.getElementById(id);
@@ -235,8 +695,8 @@ function vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText = '') {
   const container = document.getElementById('game-container');
   if (!container) return;
 
-  const fromEl = _getSlotElement(atkOwner, atkSlot);
-  const toEl = _getSlotElement(defOwner, defSlot);
+  const fromEl = _getSlotElement(atkOwner, atkSlot, 'monster');
+  const toEl = _getSlotElement(defOwner, defSlot, 'monster');
   if (!fromEl || !toEl) return;
 
   vfxClearAttackPreview();
@@ -266,8 +726,8 @@ function vfxPreviewAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '') 
   const container = document.getElementById('game-container');
   if (!container) return;
 
-  const fromEl = _getSlotElement(atkOwner, atkSlot);
-  const toEl = _getSlotElement(defOwner, defSlot);
+  const fromEl = _getSlotElement(atkOwner, atkSlot, 'monster');
+  const toEl = _getSlotElement(defOwner, defSlot, 'monster');
   if (!fromEl || !toEl) return;
 
   if (_hoverTargetEl && _hoverTargetEl !== toEl) {
@@ -296,6 +756,21 @@ function vfxClearAttackPreview() {
 }
 
 window._resetVFXState = _resetVFXState;
+window.vfxDuelStart = vfxDuelStart;
+window.vfxTurnBanner = vfxTurnBanner;
+window.vfxCinematicDraw = vfxCinematicDraw;
+window.vfxCinematicDiscard = vfxCinematicDiscard;
+window.vfxCinematicSummon = vfxCinematicSummon;
+window.vfxCinematicSetST = vfxCinematicSetST;
+window.vfxCinematicPosition = vfxCinematicPosition;
+window.vfxCinematicFlip = vfxCinematicFlip;
+window.vfxCinematicAttack = vfxCinematicAttack;
+window.vfxCinematicDefense = vfxCinematicDefense;
+window.vfxCinematicSpell = vfxCinematicSpell;
+window.vfxCinematicTrap = vfxCinematicTrap;
+window.vfxCinematicFusion = vfxCinematicFusion;
+window.vfxCinematicDestroy = vfxCinematicDestroy;
+window.vfxDuelFinish = vfxDuelFinish;
 window.vfxDamageNumber = vfxDamageNumber;
 window.vfxDamageFlash = vfxDamageFlash;
 window.vfxPhaseBanner = vfxPhaseBanner;
