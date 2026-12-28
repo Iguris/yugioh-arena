@@ -6,9 +6,14 @@ function scheduleAI() {
 
 function runAIStep() {
   if (gameState.winner || !isAITurn()) return;
+
   const owner = gameState.turnOwner;
   const side = gameState[owner];
   const oppSide = gameState[owner === 'player' ? 'opp' : 'player'];
+
+  // FIX #8: guarda defensiva contra turnOwner inválido
+  if (!side || !oppSide) return;
+
   const phase = PHASES[gameState.phaseIndex];
 
   if (phase === 'MAIN 1' || phase === 'MAIN 2') {
@@ -17,7 +22,9 @@ function runAIStep() {
     const oppFaceUp = oppSide.monsters.filter(m => m && !m.faceDown).length;
 
     const spellIdx = side.hand.findIndex(c => {
+      // FIX #5: guarda contra c null/undefined
       if (!c || c.type !== 'spell') return false;
+
       if (c.effect === 'draw_2' && side.deck.length >= 2) return true;
       if (c.effect === 'heal_1000' && side.lp <= 2800) return true;
       if (c.effect === 'destroy_opp_monsters' && oppCount >= 1) return true;
@@ -25,8 +32,10 @@ function runAIStep() {
       if (c.effect === 'destroy_all' && oppCount >= 2 && myCount === 0) return true;
 
       if (c.effect === 'fusion_summon') {
-        // FIX: contar monstros no campo + na mão
-        const handMonsters = side.hand.filter(h => h && h !== c && h.type === 'monster').length;
+        // FIX #3: contar monstros no campo + na mão
+        const handMonsters = side.hand
+          .filter(h => h && h !== c && h.type === 'monster').length;
+
         if (myCount + handMonsters >= 2 && typeof findFusionCombo === 'function') {
           const fieldPool = side.monsters
             .map((m, i) => m ? { src: 'field', idx: i, name: m.name } : null)
@@ -49,7 +58,7 @@ function runAIStep() {
       return scheduleAI();
     }
 
-    // FIX: == null para pegar null e undefined
+    // FIX #2: == null cobre null e undefined
     const trapIdx = side.hand.findIndex(c => c && c.type === 'trap');
     if (trapIdx !== -1 && side.st.some(s => s == null)) {
       setSpellOrTrap(owner, trapIdx);
@@ -57,7 +66,10 @@ function runAIStep() {
     }
 
     if (side.hand.length > 6 && side.st.some(s => s == null)) {
-      const extraSpell = side.hand.findIndex(c => c && c.type === 'spell');
+      // FIX #7: field spell NÃO pode ser setada face-down
+      const extraSpell = side.hand.findIndex(
+        c => c && c.type === 'spell' && c.subType !== 'field'
+      );
       if (extraSpell !== -1) {
         setSpellOrTrap(owner, extraSpell);
         return scheduleAI();
@@ -77,7 +89,8 @@ function runAIStep() {
           .filter(Boolean)
           .sort((a, b) => a.atk - b.atk)
           .map(x => x.i);
-        // FIX: !m cobre null e undefined
+
+        // FIX #2: !m cobre null e undefined
         const emptySlots = side.monsters.filter(m => !m).length;
         if (occ.length >= req && (emptySlots + req) >= 1) {
           const inDef = item.c.def > item.c.atk && item.c.atk < 1000;
@@ -91,14 +104,14 @@ function runAIStep() {
        REGRA 1999: primeiro jogador não pode entrar em BATTLE
        no turno 1 — vale para qualquer lado ('player' ou 'opp').
        ============================================================ */
-    // FIX: não exigir turnOwner === 'player'
+    // FIX #1: não exigir turnOwner === 'player'
     if (gameState.turn === 1) {
       logMsg('Turno 1: sem Battle Phase. Encerrando turno.');
       endTurn();
       return;
     }
 
-    // FIX: MAIN 2 vem depois de BATTLE — não pode voltar para BATTLE
+    // FIX #4: MAIN 2 vem DEPOIS de BATTLE — encerra o turno
     if (phase === 'MAIN 2') {
       endTurn();
       return;
@@ -113,12 +126,22 @@ function runAIStep() {
     const atkIdx = side.monsters.findIndex(
       m => m && !m.faceDown && m.pos === 'ATK' && !m.hasAttacked
     );
+
     if (atkIdx !== -1) {
-      // FIX: != null pega undefined também
+      // FIX #2: != null cobre null e undefined
       const targetIdx = oppSide.monsters.findIndex(m => m != null);
       const defOwner = targetIdx !== -1 ? (owner === 'player' ? 'opp' : 'player') : null;
       const defSlot = targetIdx !== -1 ? targetIdx : null;
       resolveAttack(owner, atkIdx, defOwner, defSlot);
+      return scheduleAI();
+    }
+
+    // FIX #6: transição para MAIN 2 (antes ia direto para endTurn(),
+    //         deixando o branch MAIN 2 como código morto)
+    const main2Idx = PHASES.indexOf('MAIN 2');
+    if (main2Idx !== -1 && gameState.phaseIndex !== main2Idx) {
+      gameState.phaseIndex = main2Idx;
+      renderAll();
       return scheduleAI();
     }
   }

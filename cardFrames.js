@@ -12,7 +12,8 @@ const ATTR_ICONS = {
 };
 
 function getAttrIconSVG(attr) {
-  return ATTR_ICONS[attr] || ATTR_ICONS.DARK;
+  const key = String(attr || '').toUpperCase();
+  return ATTR_ICONS[key] || ATTR_ICONS.DARK;
 }
 
 function escapeHTML(str) {
@@ -22,11 +23,51 @@ function escapeHTML(str) {
 }
 
 /* ============================================================
+   HELPERS INTERNOS — usados pelas três funções construtoras
+   ============================================================ */
+
+// true para cartas de fusão (monstro ou feitiço de fusão)
+function isFusionSubType(card) {
+  return !!card && (card.subType === 'fusion' || card.subType === 'fusion_spell');
+}
+
+// Rótulo de estrelas/tipo (ex: "★★★★", "FUSÃO", "MAGIA", "ARMADILHA")
+function getStarsLabel(card) {
+  if (!card) return '';
+  if (card.type === 'monster' && card.level) {
+    const count = Math.max(0, Math.min(Number(card.level) || 0, 12));
+    return '★'.repeat(count);
+  }
+  if (isFusionSubType(card)) return 'FUSÃO';
+  if (card.type === 'spell') return 'MAGIA';
+  if (card.type === 'trap') return 'ARMADILHA';
+  return '';
+}
+
+// Texto de stats (ex: "3000/2500", "FUSÃO", "MAGIA")
+function getStatsText(card) {
+  if (!card) return '';
+  if (card.type === 'monster') {
+    const atk = card.atk != null ? card.atk : '?';
+    const def = card.def != null ? card.def : '?';
+    return atk + '/' + def;
+  }
+  if (isFusionSubType(card)) return 'FUSÃO';
+  return String(card.type || '').toUpperCase();
+}
+
+// Nome com fallback seguro
+function getCardName(card) {
+  const raw = card && card.name != null ? card.name : '???';
+  return escapeHTML(raw);
+}
+
+/* ============================================================
    RARIDADE — holografia em cartas icônicas
    ============================================================ */
 function isRareCard(card) {
   if (!card) return false;
-  if (card.subType === 'fusion' || card.subType === 'fusion_spell') return true;
+  if (isFusionSubType(card)) return true;
   if (card.type === 'monster' && (card.level || 0) >= 7) return true;
   const iconic = [
     'Dragão Branco de Olhos Azuis',
@@ -42,34 +83,24 @@ function isRareCard(card) {
    CARD HTML — hand card (pequeno, na mão)
    ============================================================ */
 function getHandCardHTML(card) {
+  if (!card) return '';
+
   const attr = card.type === 'monster' && card.attr
     ? '<div class="card-attr">' + getAttrIconSVG(card.attr) + '</div>'
     : '';
 
-  let stars = '';
-  if (card.type === 'monster' && card.level) {
-    const count = Math.min(card.level, 12);
-    stars = '<div class="card-stars">' + '★'.repeat(count) + '</div>';
-  } else if (card.subType === 'fusion_spell') {
-    stars = '<div class="card-stars">FUSÃO</div>';
-  } else if (card.type === 'spell') {
-    stars = '<div class="card-stars">MAGIA</div>';
-  } else if (card.type === 'trap') {
-    stars = '<div class="card-stars">ARMADILHA</div>';
-  }
+  const starsLabel = getStarsLabel(card);
+  const stars = starsLabel
+    ? '<div class="card-stars">' + starsLabel + '</div>'
+    : '';
 
   const art = '<div class="card-art">' + (card.icon || '𓂀') + '</div>';
-
-  const statsText = card.type === 'monster'
-    ? (card.atk + '/' + card.def)
-    : (card.subType === 'fusion_spell' ? 'FUSÃO' : String(card.type || '').toUpperCase());
-  const stats = '<div class="card-stats">' + statsText + '</div>';
-
+  const stats = '<div class="card-stats">' + escapeHTML(getStatsText(card)) + '</div>';
   const holo = isRareCard(card) ? '<div class="card-holo"></div>' : '';
 
   return '' +
     '<div class="card-header">' +
-      '<div class="card-name">' + escapeHTML(card.name) + '</div>' +
+      '<div class="card-name">' + getCardName(card) + '</div>' +
       attr +
     '</div>' +
     stars +
@@ -82,9 +113,13 @@ function getHandCardHTML(card) {
    SLOT HTML — monstro no campo
    ============================================================ */
 function getSlotCardHTML(monster, atk, def, pos, isFaceDown) {
+  if (!monster) return '';
+
+  const safePos = escapeHTML(pos || '');
+
   if (isFaceDown) {
     return '<div class="slot-back">𓂀</div>' +
-           '<div class="monster-pos">' + pos + '</div>';
+           '<div class="monster-pos">' + safePos + '</div>';
   }
 
   const attr = monster.attr
@@ -92,13 +127,15 @@ function getSlotCardHTML(monster, atk, def, pos, isFaceDown) {
     : '';
 
   const holo = isRareCard(monster) ? '<div class="card-holo"></div>' : '';
+  const atkVal = atk != null ? atk : '?';
+  const defVal = def != null ? def : '?';
 
   return '' +
     attr +
     '<div class="slot-art">' + (monster.icon || '𓂀') + '</div>' +
-    '<div class="monster-name">' + escapeHTML(monster.name) + '</div>' +
-    '<div class="monster-pos">' + pos + '</div>' +
-    '<div class="monster-stats">' + atk + '/' + def + '</div>' +
+    '<div class="monster-name">' + getCardName(monster) + '</div>' +
+    '<div class="monster-pos">' + safePos + '</div>' +
+    '<div class="monster-stats">' + escapeHTML(atkVal + '/' + defVal) + '</div>' +
     holo;
 }
 
@@ -106,29 +143,14 @@ function getSlotCardHTML(monster, atk, def, pos, isFaceDown) {
    PREVIEW HTML — modal de carta (grande)
    ============================================================ */
 function getPreviewCardHTML(card) {
+  if (!card) return '';
+
   const attr = card.attr
     ? '<span class="preview-attr">' + getAttrIconSVG(card.attr) + '</span>'
     : '';
 
-  let starsText;
-  if (card.type === 'monster') {
-    starsText = '★'.repeat(Math.min(card.level || 0, 12));
-  } else if (card.subType === 'fusion_spell') {
-    starsText = 'FUSÃO';
-  } else if (card.type === 'spell') {
-    starsText = 'MAGIA';
-  } else if (card.type === 'trap') {
-    starsText = 'ARMADILHA';
-  } else {
-    starsText = '';
-  }
-
-  const statsText = card.type === 'monster'
-    ? (card.atk + '/' + card.def)
-    : (card.subType === 'fusion_spell'
-        ? 'FUSÃO'
-        : String(card.type || '').toUpperCase());
-
+  const starsText = getStarsLabel(card);
+  const statsText = getStatsText(card);
   const holo = isRareCard(card) ? '<div class="card-holo"></div>' : '';
 
   const desc = card.description
@@ -137,12 +159,12 @@ function getPreviewCardHTML(card) {
 
   return '' +
     '<div class="preview-header">' +
-      '<div class="preview-name">' + escapeHTML(card.name) + '</div>' +
+      '<div class="preview-name">' + getCardName(card) + '</div>' +
       attr +
     '</div>' +
     '<div class="preview-stars">' + starsText + '</div>' +
     '<div class="preview-art">' + (card.icon || '𓂀') + '</div>' +
-    '<div class="preview-stats">' + statsText + '</div>' +
+    '<div class="preview-stats">' + escapeHTML(statsText) + '</div>' +
     desc +
     holo;
 }

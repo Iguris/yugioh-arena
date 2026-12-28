@@ -10,7 +10,7 @@
 <body>
   <div id="game-container">
     <!-- MENU INICIAL 1999 -->
-    <div id="main-menu" class="main-menu-overlay" role="dialog" aria-label="Menu inicial">
+    <div id="main-menu" class="main-menu-overlay" role="dialog" aria-modal="true" aria-label="Menu inicial">
       <div class="menu-pyramid-bg"></div>
       <div class="menu-header">
         <div class="menu-era-tag">KONAMI • EDITION 1999</div>
@@ -84,8 +84,8 @@
       <span class="zone-counters">
         MÃO <b id="opp-hand-count">5</b> •
         DECK <b id="opp-deck-count">35</b> •
-        <a href="#" role="button" onclick="inspectZone('opp','gy');return false;">GY <b id="opp-gy-count">0</b></a> •
-        <a href="#" role="button" onclick="inspectZone('opp','extra');return false;">EX <b id="opp-extra-count">5</b></a>
+        <a href="#" role="button" onclick="event.preventDefault();inspectZone('opp','gy');">GY <b id="opp-gy-count">0</b></a> •
+        <a href="#" role="button" onclick="event.preventDefault();inspectZone('opp','extra');">EX <b id="opp-extra-count">5</b></a>
       </span>
     </div>
 
@@ -130,8 +130,8 @@
       <span class="lp-display">LP <b id="player-lp">4000</b></span>
       <span class="zone-counters">
         DECK <b id="player-deck-count">35</b> •
-        <a href="#" role="button" onclick="inspectZone('player','gy');return false;">GY <b id="player-gy-count">0</b></a> •
-        <a href="#" role="button" onclick="inspectZone('player','extra');return false;">EX <b id="player-extra-count">5</b></a>
+        <a href="#" role="button" onclick="event.preventDefault();inspectZone('player','gy');">GY <b id="player-gy-count">0</b></a> •
+        <a href="#" role="button" onclick="event.preventDefault();inspectZone('player','extra');">EX <b id="player-extra-count">5</b></a>
       </span>
     </div>
 
@@ -161,6 +161,7 @@
   <script src="cards.js"></script>
   <script src="vfx.js"></script>
   <script src="cardFrames.js"></script>
+  <script src="cutin.js"></script>
   <script src="engine.js"></script>
   <script src="ai.js"></script>
 </body>

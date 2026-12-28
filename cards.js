@@ -2,6 +2,9 @@
    YU-GI-OH! FORBIDDEN DUEL ARENA 1999 — CARTAS & DECKS
    ============================================================ */
 
+const MAX_COPIES_PER_CARD = 3;   // Regra oficial: máx 3 cópias por carta
+const DECK_SIZE            = 40;  // Regra oficial: exatamente 40 cartas
+
 const CHARACTER_PROFILES = {
   YUGI:  { title: '👑 YUGI MUTO (1999)' },
   KAIBA: { title: '🐉 SETO KAIBA (1999)' },
@@ -15,6 +18,7 @@ const DECK_RECIPES = {
     { id: 'y1', icon: '🧙‍♂️', name: 'Mago Negro', type: 'monster', subType: 'normal', level: 7, atk: 2500, def: 2100, attr: 'DARK', desc: 'O mago definitivo em termos de ataque e defesa (2 Tributos).' },
     { id: 'y2', icon: '😈', name: 'Caveira Invocada', type: 'monster', subType: 'normal', level: 6, atk: 2500, def: 1200, attr: 'DARK', desc: 'Demônio com poderes elétricos que amplia forças das trevas (1 Tributo).' },
     { id: 'y2', icon: '😈', name: 'Caveira Invocada', type: 'monster', subType: 'normal', level: 6, atk: 2500, def: 1200, attr: 'DARK', desc: 'Demônio com poderes elétricos que amplia forças das trevas (1 Tributo).' },
+    { id: 'y3', icon: '🐉', name: 'Maldição do Dragão', type: 'monster', subType: 'normal', level: 5, atk: 2000, def: 1500, attr: 'DARK', desc: 'Dragão maligno que ataca com chamas sombrias (1 Tributo).' },
     { id: 'y3', icon: '🐉', name: 'Maldição do Dragão', type: 'monster', subType: 'normal', level: 5, atk: 2000, def: 1500, attr: 'DARK', desc: 'Dragão maligno que ataca com chamas sombrias (1 Tributo).' },
     { id: 'y4', icon: '🐎', name: 'Gaia, o Cavaleiro Feroz', type: 'monster', subType: 'normal', level: 7, atk: 2300, def: 2100, attr: 'EARTH', desc: 'Cavaleiro montado em um corcel mais rápido que o vento (2 Tributos).' },
     { id: 'y5', icon: '⚔️', name: 'Guardião Celta', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1200, attr: 'EARTH', desc: 'Elfo que aprendeu a lutar com espada e confunde inimigos.' },
@@ -31,7 +35,6 @@ const DECK_RECIPES = {
     { id: 'y10', icon: '🦇', name: 'Diabrete Selvagem', type: 'monster', subType: 'normal', level: 4, atk: 1300, def: 1400, attr: 'DARK', desc: 'Demônio travesso que surge das sombras para atacar.' },
     { id: 'y11', icon: '🦫', name: 'Guerreiro Castor', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1500, attr: 'EARTH', desc: 'Guerreiro das pradarias com defesa surpreendente.' },
     { id: 'y11', icon: '🦫', name: 'Guerreiro Castor', type: 'monster', subType: 'normal', level: 4, atk: 1200, def: 1500, attr: 'EARTH', desc: 'Guerreiro das pradarias com defesa surpreendente.' },
-    { id: 'y14', icon: '🧟', name: 'Zumbi Palhaço', type: 'monster', subType: 'normal', level: 3, atk: 1350, def: 0, attr: 'DARK', desc: 'Criatura sombria ressuscitada por magia proibida.' },
     { id: 'y15', icon: '🔮', name: 'Feiticeiro do Olho Ilusório', type: 'monster', subType: 'normal', level: 3, atk: 800, def: 1200, attr: 'DARK', desc: 'Mago que paralisa inimigos com um olhar hipnótico.' },
     { id: 'y16', icon: '💀', name: 'Servo Caveira', type: 'monster', subType: 'normal', level: 1, atk: 300, def: 200, attr: 'DARK', desc: 'Esqueleto clássico dos primeiros boosters de 1999.' },
     { id: 'y17', icon: '🕯️', name: 'Vela do Destino', type: 'monster', subType: 'normal', level: 2, atk: 600, def: 600, attr: 'DARK', desc: 'Chama espectral que decide a sorte de um duelista.' },
@@ -54,6 +57,7 @@ const DECK_RECIPES = {
   ],
 
   KAIBA: [
+    /* === CORRIGIDO: 3× Dragão Branco (respeita limite de 3 cópias) === */
     { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
     { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
     { id: 'k1', icon: '🐉', name: 'Dragão Branco de Olhos Azuis', type: 'monster', subType: 'normal', level: 8, atk: 3000, def: 2500, attr: 'LIGHT', desc: 'Este dragão lendário é uma poderosa máquina de destruição (2 Tributos).' },
@@ -74,17 +78,20 @@ const DECK_RECIPES = {
     { id: 'k10', icon: '🤺', name: 'Espadachim Vingador', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 800, attr: 'DARK', desc: 'Guerreiro implacável que empunha uma lâmina amaldiçoada.' },
     { id: 'k11', icon: '🦎', name: 'Lagarto Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Réptil coberto por escamas tão duras quanto aço.' },
     { id: 'k11', icon: '🦎', name: 'Lagarto Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1200, attr: 'EARTH', desc: 'Réptil coberto por escamas tão duras quanto aço.' },
+    /* === +1 Dragão Rastejante (compensa remoção) === */
     { id: 'k14', icon: '🦖', name: 'Dragão Rastejante', type: 'monster', subType: 'normal', level: 5, atk: 1600, def: 1400, attr: 'EARTH', desc: 'Dragão terrestre de escamas impenetráveis (1 Tributo).' },
+    { id: 'k14', icon: '🦖', name: 'Dragão Rastejante', type: 'monster', subType: 'normal', level: 5, atk: 1600, def: 1400, attr: 'EARTH', desc: 'Dragão terrestre de escamas impenetráveis (1 Tributo).' },
+    /* === +1 Soldado Mecânico (compensa remoção) === */
+    { id: 'k15', icon: '🤖', name: 'Soldado Mecânico', type: 'monster', subType: 'normal', level: 4, atk: 1650, def: 1200, attr: 'EARTH', desc: 'Autômato de combate desenvolvido pela KaibaCorp.' },
     { id: 'k15', icon: '🤖', name: 'Soldado Mecânico', type: 'monster', subType: 'normal', level: 4, atk: 1650, def: 1200, attr: 'EARTH', desc: 'Autômato de combate desenvolvido pela KaibaCorp.' },
     { id: 'k16', icon: '🦇', name: 'Gárgula das Trevas', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1200, attr: 'DARK', desc: 'Estátua viva que protege castelos sombrios.' },
     { id: 'k17', icon: '🐕', name: 'Cão Infernal', type: 'monster', subType: 'normal', level: 4, atk: 1700, def: 1400, attr: 'DARK', desc: 'Fera de três cabeças guardiã do submundo.' },
     { id: 'k18', icon: '🦅', name: 'Águia Caçadora', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1100, attr: 'WIND', desc: 'Ave gigante dos picos montanhosos.' },
-    { id: 'k19', icon: '🪨', name: 'Ogro da Rocha', type: 'monster', subType: 'normal', level: 3, atk: 800, def: 1200, attr: 'EARTH', desc: 'Criatura feita de granito puro.' },
     { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Dragões que você controla ganham +300 ATK/DEF.' },
     { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Dragões que você controla ganham +300 ATK/DEF.' },
     { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
     { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
+    /* === CORRIGIDO: 1× Polimerização (só 1 fusão possível com 3 Blue-Eyes) === */
     { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
     { id: 's6', icon: '⚡', name: 'Raigeki', type: 'spell', subType: 'normal', effect: 'destroy_opp_monsters', desc: 'Destrói todos os monstros controlados pelo seu oponente.' },
     { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
@@ -204,6 +211,26 @@ const FUSION_RECIPES = [
   { result: 'f6', materials: ['Lady Harpia', 'Pássaro Caveira Vermelho'] }
 ];
 
+/* ============================================================
+   VALIDAÇÃO DE REGRAS — roda uma vez ao carregar o script.
+   Emite console.warn se algum deck violar limite de 3 cópias
+   por carta ou não tiver exatamente 40 cartas.
+   ============================================================ */
+(function validateDecks() {
+  for (const [deckKey, cards] of Object.entries(DECK_RECIPES)) {
+    if (cards.length !== DECK_SIZE) {
+      console.warn(`[cards] ❌ Deck "${deckKey}" tem ${cards.length} cartas (esperado ${DECK_SIZE}).`);
+    }
+    const counts = {};
+    for (const c of cards) counts[c.id] = (counts[c.id] || 0) + 1;
+    for (const [id, count] of Object.entries(counts)) {
+      if (count > MAX_COPIES_PER_CARD) {
+        console.warn(`[cards] ❌ Deck "${deckKey}" tem ${count}× "${id}" (máx: ${MAX_COPIES_PER_CARD}).`);
+      }
+    }
+  }
+})();
+
 function matchesRecipe(availableNames, requiredNames) {
   if (availableNames.length !== requiredNames.length) return false;
   const copy = availableNames.map(n => n.toLowerCase());
@@ -251,7 +278,6 @@ function createDeck(deckKey = 'YUGI') {
   const list = DECK_RECIPES[deckKey];
   if (!list) console.warn('[cards] Deck desconhecido:', deckKey, '— usando YUGI.');
   const source = list || DECK_RECIPES.YUGI;
-  if (source.length !== 40) console.warn(`[cards] Deck ${deckKey} tem ${source.length} cartas (esperado 40).`);
   const deck = source.map(card => ({ ...card, uid: _makeUid(card.id) }));
   return _shuffle(deck);
 }
@@ -272,10 +298,12 @@ const ALL_CARDS_BY_ID = (() => {
 })();
 
 window.CHARACTER_PROFILES = CHARACTER_PROFILES;
-window.DECK_RECIPES       = DECK_RECIPES;
-window.FUSION_MONSTERS    = FUSION_MONSTERS;
-window.FUSION_RECIPES     = FUSION_RECIPES;
-window.ALL_CARDS_BY_ID    = ALL_CARDS_BY_ID;
-window.createDeck         = createDeck;
-window.createExtraDeck    = createExtraDeck;
-window.findFusionCombo    = findFusionCombo;
+window.MAX_COPIES_PER_CARD = MAX_COPIES_PER_CARD;
+window.DECK_SIZE            = DECK_SIZE;
+window.DECK_RECIPES        = DECK_RECIPES;
+window.FUSION_MONSTERS     = FUSION_MONSTERS;
+window.FUSION_RECIPES      = FUSION_RECIPES;
+window.ALL_CARDS_BY_ID     = ALL_CARDS_BY_ID;
+window.createDeck          = createDeck;
+window.createExtraDeck     = createExtraDeck;
+window.findFusionCombo     = findFusionCombo;

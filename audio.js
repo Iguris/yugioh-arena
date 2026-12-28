@@ -4,6 +4,7 @@ let isMuted = false;
 let bgmTimer = null;
 let bgmStep = 0;
 let isBgmPlaying = false;
+let unlockListenersActive = false;   // evita registrar listeners duplicados
 
 const EGYPT_MELODY = [
   { f: 293.66, d: 0.45 },
@@ -32,18 +33,31 @@ const EGYPT_MELODY = [
 
 /* ============================================================
    AUTOPLAY: navegadores exigem gesto do usuário para destravar
-   o AudioContext. Registramos listeners "once" para o primeiro
+   o AudioContext. Registramos listeners para o primeiro
    click/tecla/touch — assim que o usuário interagir, o contexto
    fica permanentemente "running" e o áudio é liberado.
+
+   Quando UM dos três dispara, removemos explicitamente os
+   outros dois (em vez de { once: true } que só remove o próprio).
+   Assim evitamos disparos redundantes e podemos re-registrar
+   todos em caso de restauração via bfcache (ver pageshow).
    ============================================================ */
 function unlockAudioOnGesture() {
+  if (unlockListenersActive) return;
+  unlockListenersActive = true;
+
   const unlock = () => {
     audioUnlocked = true;
+    unlockListenersActive = false;
+    document.removeEventListener('pointerdown', unlock);
+    document.removeEventListener('keydown',     unlock);
+    document.removeEventListener('touchstart',  unlock);
     ensureAudio();
   };
-  document.addEventListener('pointerdown', unlock, { once: true });
-  document.addEventListener('keydown',     unlock, { once: true });
-  document.addEventListener('touchstart',  unlock, { once: true });
+
+  document.addEventListener('pointerdown', unlock);
+  document.addEventListener('keydown',     unlock);
+  document.addEventListener('touchstart',  unlock);
 }
 unlockAudioOnGesture();
 
@@ -55,6 +69,14 @@ unlockAudioOnGesture();
    oscillators ao retomar).
    ============================================================ */
 function ensureAudio() {
+  // Contexto fechado (após close(), restauração de bfcache em que o
+  // navegador fechou o contexto, etc.): descarta e exige novo gesto.
+  // Sem isso, createOscillator() lançaria InvalidStateError.
+  if (audioCtx && audioCtx.state === 'closed') {
+    audioCtx = null;
+    audioUnlocked = false;
+  }
+
   if (!audioCtx) {
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) return false;
@@ -71,9 +93,6 @@ function ensureAudio() {
     audioCtx.resume().catch(() => {});
   }
 
-  // Só permite agendar som depois de um gesto real do usuário.
-  // Após o gesto, permitimos agendar mesmo que o resume ainda
-  // não tenha completado — o som sai assim que o contexto retomar.
   return audioUnlocked;
 }
 
@@ -189,6 +208,10 @@ function playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, delay = 0) {
   if (isMuted) return;
   if (!ensureAudio()) return;
 
+  // Ramp exponencial exige valor inicial > 0 — sem esta guarda,
+  // playTone com vol=0 ou duration<=0 lançaria InvalidStateError.
+  if (!(duration > 0) || !(vol > 0) || !Number.isFinite(freq)) return;
+
   const now = audioCtx.currentTime + delay;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -255,16 +278,29 @@ function playSound(event) {
 }
 
 /* ============================================================
-   CLEANUP — evita vazar AudioContext em reload/navegação.
-   Também zera audioCtx/audioUnlocked para que, se a página for
-   restaurada do bfcache, um novo contexto possa ser criado e um
-   novo gesto do usuário volte a liberar o áudio.
+   CLEANUP — pagehide é mais confiável que beforeunload
+   (especialmente em mobile/Safari). Respeitamos o flag
+   `persisted` para NÃO fechar o AudioContext durante o
+   armazenamento em bfcache; se a página voltar do bfcache,
+   o `pageshow` re-registra os listeners de unlock (que foram
+   consumidos) e o `ensureAudio` lida com um eventual contexto
+   fechado pelo navegador.
    ============================================================ */
-window.addEventListener('beforeunload', () => {
+window.addEventListener('pagehide', (event) => {
   stopEgyptianBGM();
-  if (audioCtx && audioCtx.state !== 'closed') {
-    audioCtx.close().catch(() => {});
+  if (!event.persisted) {
+    if (audioCtx && audioCtx.state !== 'closed') {
+      audioCtx.close().catch(() => {});
+    }
+    audioCtx = null;
+    audioUnlocked = false;
   }
-  audioCtx = null;
-  audioUnlocked = false;
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    // Restaurado do bfcache: garante que existem listeners
+    // para destravar o áudio no próximo gesto do usuário.
+    unlockAudioOnGesture();
+  }
 });

@@ -25,6 +25,9 @@ let gameState = {
   opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
 };
 
+/* Timers da animação de LP (correção #4) */
+const _lpAnimTimers = { player: null, opp: null };
+
 function getSideLabel(owner) {
   if (gameState.mode === 'AIVAI') {
     const pName = (CHARACTER_PROFILES[gameState.playerDeckKey]?.title || 'IA 1').split(' ')[1] || 'IA 1';
@@ -62,6 +65,7 @@ function startDuelFromMenu() {
 
 function returnToMenu() {
   clearTimeout(gameState.aiTimer);
+  if (typeof killCutIn === 'function') killCutIn();
   if (typeof stopEgyptianBGM === 'function') stopEgyptianBGM();
   closeModal();
   document.getElementById('main-menu').style.display = 'flex';
@@ -84,7 +88,17 @@ function triggerScreenShake() {
   container.classList.add('shake-hit');
 }
 
+/* ============================================================
+   animateLP — corrigido (bugs #4 e #5):
+   - cancela interval anterior por owner
+   - limpa AMBAS as classes antes de aplicar a nova
+   ============================================================ */
 function animateLP(owner, targetLP) {
+  if (_lpAnimTimers[owner]) {
+    clearInterval(_lpAnimTimers[owner]);
+    _lpAnimTimers[owner] = null;
+  }
+
   const startLP = gameState.displayedLP[owner];
   const lpEl = document.getElementById(owner + '-lp');
   const delta = targetLP - startLP;
@@ -96,7 +110,10 @@ function animateLP(owner, targetLP) {
 
   const bar = document.getElementById(owner + '-info-bar');
   const cls = delta < 0 ? 'lp-damage' : 'lp-heal';
-  if (bar) bar.classList.add(cls);
+  if (bar) {
+    bar.classList.remove('lp-damage', 'lp-heal');
+    bar.classList.add(cls);
+  }
 
   if (delta < 0) {
     triggerScreenShake();
@@ -106,14 +123,15 @@ function animateLP(owner, targetLP) {
 
   let step = 0;
   const steps = 14;
-  const timer = setInterval(() => {
+  _lpAnimTimers[owner] = setInterval(() => {
     step++;
     const val = Math.round(startLP + (delta * (step / steps)));
     gameState.displayedLP[owner] = val;
     if (lpEl) lpEl.textContent = val;
     if (step % 2 === 0 && typeof playSound === 'function') playSound('lp_tick');
     if (step >= steps) {
-      clearInterval(timer);
+      clearInterval(_lpAnimTimers[owner]);
+      _lpAnimTimers[owner] = null;
       gameState.displayedLP[owner] = targetLP;
       if (lpEl) lpEl.textContent = targetLP;
       if (bar) bar.classList.remove(cls);
@@ -134,6 +152,7 @@ function setGameSpeed(val) {
 
 function initGame() {
   clearTimeout(gameState.aiTimer);
+  if (typeof killCutIn === 'function') killCutIn();
   if (typeof _resetVFXState === 'function') _resetVFXState();
   const pInfo = CHARACTER_PROFILES[gameState.playerDeckKey] || { title: 'DUELISTA' };
   const oInfo = CHARACTER_PROFILES[gameState.oppDeckKey] || { title: 'OPONENTE' };
@@ -180,7 +199,7 @@ function initGame() {
 
   logMsg('Regras 1999-2004: Turno 1 sem Battle Phase. Limite de 6 na End Phase.');
   renderAll();
-  if (gameState.mode === 'AIVAI') scheduleAI();
+  if (gameState.mode === 'AIVAI' && !gameState.winner) scheduleAI();
 }
 
 function inspectZone(owner, zoneType) {
@@ -224,17 +243,12 @@ function checkDeckOut(owner) {
   openEndModal();
 }
 
-/* ============================================================
-   Stats efetivos — inclui efeitos contínuos 1999
-   ============================================================ */
 function getEffectiveStats(monster, ownerKey) {
   let atk = monster.atk;
   let def = monster.def;
 
-  /* Bônus de FLIP (Inseto Devorador) */
   if (monster.flipBonus) { atk += monster.flipBonus; def += monster.flipBonus; }
 
-  /* Field Spell */
   const fs = gameState.fieldSpell;
   if (fs) {
     if (fs.card.effect === 'field_yami' && monster.attr === 'DARK') { atk += 300; def += 300; }
@@ -242,7 +256,6 @@ function getEffectiveStats(monster, ownerKey) {
     if (fs.card.effect === 'field_mountain' && (monster.attr === 'LIGHT' || monster.attr === 'WIND')) { atk += 300; def += 300; }
   }
 
-  /* Efeitos contínuos de monstros (regras 1999) */
   if (ownerKey && gameState[ownerKey]) {
     const side = gameState[ownerKey];
 
@@ -277,6 +290,7 @@ function cancelSelection() {
   gameState.tributeSelected = [];
   gameState.pendingSummonCard = null;
   gameState.attackTargetMode = false;
+  if (typeof vfxClearAttackPreview === 'function') vfxClearAttackPreview();
   renderAll();
 }
 
@@ -372,9 +386,6 @@ function confirmTributeSummon() {
   summonMonster('player', p.handIndex, p.pos, p.faceDown, [...gameState.tributeSelected]);
 }
 
-/* ============================================================
-   BLOCO 4.1 — summonMonster() com CUT-IN
-   ============================================================ */
 function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
   const side = gameState[owner];
   const card = side.hand[handIndex];
@@ -397,9 +408,8 @@ function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
   if (typeof playSound === 'function') playSound('summon');
   logMsg(getSideLabel(owner) + (faceDown ? ' baixou um monstro' : ' invocou ' + card.name) + ' em ' + pos + '.');
 
-  /* CUT-IN para invocação face-up */
-  if (!faceDown && typeof playCutIn === 'function') {
-    playCutIn(card, { kind: 'summon', owner: owner });
+  if (typeof playCutIn === 'function') {
+    playCutIn(card, { kind: faceDown ? 'set' : 'summon', owner: owner });
   }
 
   if (!faceDown) {
@@ -410,7 +420,9 @@ function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
 }
 
 /* ============================================================
-   BLOCO 4.3 — triggerTrapHoleOnSummon() com CUT-IN
+   CORREÇÃO #1 — timing de armadilha
+   Antes: s.setTurn < gameState.turn  (bloqueia no ciclo certo)
+   Agora: s.setTurn < gameState.turn || s.setBy !== gameState.turnOwner
    ============================================================ */
 function triggerTrapHoleOnSummon(summonOwner, slotIdx) {
   const summonedSide = gameState[summonOwner];
@@ -421,7 +433,8 @@ function triggerTrapHoleOnSummon(summonOwner, slotIdx) {
   const oppSide = gameState[oppOwner];
 
   const trapIdx = oppSide.st.findIndex(s =>
-    s && s.type === 'trap' && s.effect === 'trap_hole' && s.setTurn < gameState.turn
+    s && s.type === 'trap' && s.effect === 'trap_hole' &&
+    (s.setTurn < gameState.turn || s.setBy !== gameState.turnOwner)
   );
   if (trapIdx === -1) return;
 
@@ -435,7 +448,6 @@ function triggerTrapHoleOnSummon(summonOwner, slotIdx) {
   if (typeof playSound === 'function') playSound('trap');
   logMsg('ARMADILHA: Buraco Armadilha destruiu ' + summoned.name + '!');
 
-  /* CUT-IN para armadilha (dono é o oponente de quem invocou) */
   if (typeof playCutIn === 'function') {
     playCutIn(trap, { kind: 'trap', owner: oppOwner });
   }
@@ -453,14 +465,12 @@ function triggerFlipEffect(owner, slotIdx) {
   const oppOwner = owner === 'player' ? 'opp' : 'player';
   const oppSide = gameState[oppOwner];
 
-  /* Inseto Devorador de Homens: +500 ATK/DEF */
   if (m.name === 'Inseto Devorador de Homens') {
     m.flipBonus = (m.flipBonus || 0) + 500;
     logMsg('Efeito FLIP: ' + m.name + ' ganhou +500 ATK/DEF!');
     if (typeof playSound === 'function') playSound('summon');
   }
 
-  /* Mago do Tempo: destrói 1 monstro do oponente */
   if (m.name === 'Mago do Tempo') {
     const oppMonsters = oppSide.monsters
       .map((mon, i) => mon ? i : -1)
@@ -476,20 +486,25 @@ function triggerFlipEffect(owner, slotIdx) {
   }
 }
 
+/* ============================================================
+   setSpellOrTrap — correção #1: adiciona setBy
+   ============================================================ */
 function setSpellOrTrap(owner, handIndex) {
   const side = gameState[owner];
   const slot = side.st.findIndex(s => s === null);
   if (slot === -1) return;
   const card = side.hand.splice(handIndex, 1)[0];
-  side.st[slot] = { ...card, setTurn: gameState.turn };
+  side.st[slot] = { ...card, setTurn: gameState.turn, setBy: owner };
   if (typeof playSound === 'function') playSound('draw');
   logMsg(getSideLabel(owner) + ' baixou uma carta Mágica/Armadilha.');
+
+  if (typeof playCutIn === 'function') {
+    playCutIn(card, { kind: 'set', owner: owner });
+  }
+
   cancelSelection();
 }
 
-/* ============================================================
-   BLOCO 4.2 — activateSpell() com CUT-IN
-   ============================================================ */
 function activateSpell(owner, handIndex) {
   const side = gameState[owner];
   const oppOwner = owner === 'player' ? 'opp' : 'player';
@@ -497,7 +512,6 @@ function activateSpell(owner, handIndex) {
   const card = side.hand[handIndex];
   if (!card) return;
 
-  /* ===== POLIMERIZAÇÃO ===== */
   if (card.effect === 'fusion_summon') {
     const fieldPool = side.monsters
       .map((m, i) => m ? { src: 'field', idx: i, name: m.name } : null)
@@ -548,8 +562,8 @@ function activateSpell(owner, handIndex) {
     if (typeof playSound === 'function') playSound('fusion');
     logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + combo.result.name + '!');
 
-    /* CUT-IN para fusão */
     if (typeof playCutIn === 'function') {
+      playCutIn(card, { kind: 'spell', owner: owner });
       playCutIn(combo.result, { kind: 'fusion', owner: owner });
     }
 
@@ -557,12 +571,10 @@ function activateSpell(owner, handIndex) {
     return;
   }
 
-  /* ===== MAGIA NORMAL ===== */
   side.hand.splice(handIndex, 1);
   if (typeof playSound === 'function') playSound('spell');
   logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
 
-  /* CUT-IN para magia */
   if (typeof playCutIn === 'function') {
     playCutIn(card, { kind: 'spell', owner: owner });
   }
@@ -614,6 +626,58 @@ function activateSpell(owner, handIndex) {
   checkLPWin();
 }
 
+/* ============================================================
+   CORREÇÃO #2 — ativar magia baixada no campo (ST zone)
+   ============================================================ */
+function onSTSlotClick(owner, slotIdx) {
+  if (gameState.winner || isAITurn()) return;
+  if (owner !== 'player') return;
+
+  const card = gameState.player.st[slotIdx];
+  if (!card) return;
+
+  if (card.type === 'trap') {
+    openModal(
+      card.name,
+      'Armadilhas são ativadas automaticamente quando sua condição é satisfeita.',
+      [{ label: 'OK', action: closeModal }],
+      card
+    );
+    return;
+  }
+
+  if (card.type === 'spell') {
+    const phase = PHASES[gameState.phaseIndex];
+    const isMain = (phase === 'MAIN 1' || phase === 'MAIN 2');
+    if (!isMain) {
+      openModal(card.name, 'Só pode ativar Magias baixadas na Main Phase.',
+        [{ label: 'Fechar', action: closeModal }], card);
+      return;
+    }
+    openModal(card.name, 'Ativar esta Magia baixada?', [
+      { label: 'Ativar', action: () => { closeModal(); activateSetSpell('player', slotIdx); } },
+      { label: 'Cancelar', action: closeModal }
+    ], card);
+  }
+}
+
+function activateSetSpell(owner, stIdx) {
+  const side = gameState[owner];
+  const card = side.st[stIdx];
+  if (!card || card.type !== 'spell') return;
+
+  side.st[stIdx] = null;
+  side.hand.unshift(card);
+  activateSpell(owner, 0);
+
+  /* Se a ativação falhou, o card ainda está em hand[0] — devolve ao ST */
+  if (side.hand[0] === card) {
+    side.hand.shift();
+    side.st[stIdx] = card;
+    renderAll();
+  }
+}
+
 function onMonsterSlotClick(owner, slotIdx) {
   if (gameState.winner || gameState.discardMode) return;
   if (owner === 'player' && gameState.tributeRequired > 0 && gameState.player.monsters[slotIdx]) {
@@ -624,7 +688,8 @@ function onMonsterSlotClick(owner, slotIdx) {
     return;
   }
   if (gameState.attackTargetMode && owner !== gameState.turnOwner) {
-    if (gameState.selectedFieldSlot !== null) {
+    /* CORREÇÃO #3 — usa gameState[owner] em vez de gameState.opp hardcoded */
+    if (gameState.selectedFieldSlot !== null && gameState[owner].monsters[slotIdx]) {
       resolveAttack(gameState.turnOwner, gameState.selectedFieldSlot, owner, slotIdx);
     }
     return;
@@ -641,6 +706,19 @@ function onMonsterSlotClick(owner, slotIdx) {
     gameState.selectedFieldSlot = slotIdx;
     gameState.attackTargetMode = (phase === 'BATTLE' && !m.faceDown && m.pos === 'ATK' && !m.hasAttacked);
     renderAll();
+
+    if (gameState.attackTargetMode && typeof vfxPreviewAttack === 'function') {
+      const oppHasM = gameState.opp.monsters.some(Boolean);
+      const st = getEffectiveStats(m, 'player');
+      if (!oppHasM) {
+        vfxPreviewAttack('player', slotIdx, 'opp', null, 'Direto -' + st.atk + ' LP');
+      } else {
+        const firstTarget = gameState.opp.monsters.findIndex(Boolean);
+        if (firstTarget !== -1) {
+          vfxPreviewAttack('player', slotIdx, 'opp', firstTarget, 'ATK ' + st.atk);
+        }
+      }
+    }
   }
 }
 
@@ -651,7 +729,7 @@ function executeDirectAttack() {
 }
 
 /* ============================================================
-   BLOCO 4.4 — triggerTrapOnAttack() com CUT-IN
+   CORREÇÃO #1 — triggerTrapOnAttack com setBy
    ============================================================ */
 function triggerTrapOnAttack(defOwner, atkOwner, atkSlot) {
   const defSide = gameState[defOwner];
@@ -660,8 +738,9 @@ function triggerTrapOnAttack(defOwner, atkOwner, atkSlot) {
   if (!attacker) return false;
 
   const trapIdx = defSide.st.findIndex(s =>
-    s && s.type === 'trap' && s.setTurn < gameState.turn
-    && (s.effect === 'mirror_force' || s.effect === 'magic_cylinder')
+    s && s.type === 'trap' &&
+    (s.setTurn < gameState.turn || s.setBy !== gameState.turnOwner) &&
+    (s.effect === 'mirror_force' || s.effect === 'magic_cylinder')
   );
   if (trapIdx === -1) return false;
 
@@ -673,7 +752,6 @@ function triggerTrapOnAttack(defOwner, atkOwner, atkSlot) {
   if (typeof playSound === 'function') playSound('trap');
   logMsg('ARMADILHA: ' + trap.name + '!');
 
-  /* CUT-IN para armadilha */
   if (typeof playCutIn === 'function') {
     playCutIn(trap, { kind: 'trap', owner: defOwner });
   }
@@ -699,10 +777,27 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
   if (!attacker || attacker.hasAttacked || attacker.faceDown || attacker.pos !== 'ATK') return;
   attacker.hasAttacked = true;
   const defSideOwner = atkOwner === 'player' ? 'opp' : 'player';
+  const atkStats = getEffectiveStats(attacker, atkOwner);
+
+  if (typeof vfxAttackArrow === 'function') {
+    let arrowText = '';
+    if (defSlot === null) {
+      arrowText = 'Direto -' + atkStats.atk + ' LP';
+    } else {
+      const defMon = gameState[defSideOwner].monsters[defSlot];
+      if (defMon && !defMon.faceDown) {
+        const defSt = getEffectiveStats(defMon, defSideOwner);
+        const targetVal = defMon.pos === 'ATK' ? defSt.atk : defSt.def;
+        arrowText = atkStats.atk + ' ⚔ ' + targetVal;
+      } else {
+        arrowText = 'ATK ' + atkStats.atk + ' ⚔ ?';
+      }
+    }
+    vfxAttackArrow(atkOwner, atkSlot, defSideOwner, defSlot, arrowText);
+  }
 
   if (!triggerTrapOnAttack(defSideOwner, atkOwner, atkSlot)) {
     if (typeof playSound === 'function') playSound('attack');
-    const atkStats = getEffectiveStats(attacker, atkOwner);
     if (defSlot === null) {
       gameState[defSideOwner].lp = Math.max(0, gameState[defSideOwner].lp - atkStats.atk);
       logMsg(attacker.name + ' atacou diretamente (-' + atkStats.atk + ' LP)!');
@@ -712,6 +807,11 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
       if (!defender) return;
       const wasFaceDown = defender.faceDown;
       defender.faceDown = false;
+
+      if (wasFaceDown && typeof playCutIn === 'function') {
+        playCutIn(defender, { kind: 'flip', owner: defSideOwner });
+      }
+
       const defStats = getEffectiveStats(defender, defSideOwner);
 
       if (defender.pos === 'ATK') {
@@ -752,7 +852,6 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
         }
       }
 
-      /* Regra 1999: Flip Effect ao ser atacado (não é Flip Summon) */
       if (wasFaceDown && defSide.monsters[defSlot] === defender) {
         triggerFlipEffect(defSideOwner, defSlot);
       }
@@ -773,9 +872,6 @@ function changeMonsterPosition() {
   renderAll();
 }
 
-/* ============================================================
-   BLOCO 4.5 — flipSummonMonster() com CUT-IN
-   ============================================================ */
 function flipSummonMonster() {
   const idx = gameState.selectedFieldSlot;
   if (idx === null) return;
@@ -787,7 +883,6 @@ function flipSummonMonster() {
   if (typeof playSound === 'function') playSound('summon');
   logMsg('Flip Summon: ' + m.name + '!');
 
-  /* CUT-IN para flip summon */
   if (typeof playCutIn === 'function') {
     playCutIn(m, { kind: 'flip', owner: 'player' });
   }
@@ -807,10 +902,6 @@ function nextPhase() {
 
   const nextIdx = gameState.phaseIndex + 1;
 
-  /* ============================================================
-     REGRA 1999: jogador inicial NÃO pode entrar em Battle Phase
-     no primeiro turno. Pula direto para endTurn.
-     ============================================================ */
   if (gameState.turn === 1 && gameState.turnOwner === 'player'
       && nextIdx === PHASES.indexOf('BATTLE')) {
     logMsg('Turno 1: sem Battle Phase. Encerrando turno.');
@@ -824,7 +915,7 @@ function nextPhase() {
     return;
   }
   renderAll();
-  if (isAITurn()) scheduleAI();
+  if (isAITurn() && !gameState.winner) scheduleAI();
 }
 
 function enforceHandLimitForAI(owner) {
@@ -855,10 +946,11 @@ function endTurn() {
 }
 
 /* ============================================================
-   BLOCO 4.6 — completeTurnSwitch() com killCutIn
+   CORREÇÃO #6 — guarda scheduleAI quando winner está definido
    ============================================================ */
 function completeTurnSwitch() {
   if (typeof killCutIn === 'function') killCutIn();
+  if (typeof vfxClearAttackPreview === 'function') vfxClearAttackPreview();
   gameState.turnOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
   if (gameState.turnOwner === 'player') gameState.turn++;
   gameState.phaseIndex = 0;
@@ -869,7 +961,7 @@ function completeTurnSwitch() {
   drawCard(gameState.turnOwner, true);
   gameState.phaseIndex = 1;
   renderAll();
-  if (isAITurn()) scheduleAI();
+  if (isAITurn() && !gameState.winner) scheduleAI();
 }
 
 function checkLPWin() {
@@ -939,6 +1031,8 @@ function openModal(title, desc, buttons, previewCard = null) {
 }
 
 function openEndModal() {
+  if (typeof killCutIn === 'function') killCutIn();
+  if (typeof vfxClearAttackPreview === 'function') vfxClearAttackPreview();
   const won = gameState.winner === 'player';
   if (typeof playSound === 'function') playSound(won ? 'win' : 'lose');
   openModal('Fim de Duelo', 'Vitória de ' + getSideLabel(gameState.winner) + '!', [
@@ -982,8 +1076,8 @@ function renderAll() {
   document.getElementById('current-phase').textContent = PHASES[gameState.phaseIndex];
   document.getElementById('phase-bar').classList.toggle('opponent-turn', gameState.turnOwner === 'opp');
 
-  renderST('opp-st-field', gameState.opp.st);
-  renderST('player-st-field', gameState.player.st);
+  renderST('opp-st-field', gameState.opp.st, 'opp');
+  renderST('player-st-field', gameState.player.st, 'player');
   renderMonsters('opp-monster-field', gameState.opp, 'opp');
   renderMonsters('player-monster-field', gameState.player, 'player');
   renderHand();
@@ -994,6 +1088,10 @@ function renderAll() {
     : null;
   const oppHasM = gameState.opp.monsters.some(Boolean);
   const canDirect = phase === 'BATTLE' && selM && !selM.faceDown && selM.pos === 'ATK' && !selM.hasAttacked && !oppHasM;
+
+  const oppBar = document.getElementById('opp-info-bar');
+  if (oppBar) oppBar.classList.toggle('direct-targetable', canDirect);
+
   document.getElementById('direct-attack-btn').style.display = canDirect ? 'inline-block' : 'none';
   document.getElementById('confirm-tribute-btn').style.display = gameState.tributeRequired > 0 ? 'inline-block' : 'none';
   document.getElementById('cancel-action-btn').style.display = (gameState.tributeRequired > 0 || gameState.selectedFieldSlot !== null) ? 'inline-block' : 'none';
@@ -1013,13 +1111,19 @@ function renderAll() {
   }
 }
 
-function renderST(elId, slots) {
+/* ============================================================
+   CORREÇÃO #2 — renderST agora recebe owner e adiciona onclick
+   ============================================================ */
+function renderST(elId, slots, owner) {
   const el = document.getElementById(elId);
   el.innerHTML = '';
-  slots.forEach(c => {
+  slots.forEach((c, i) => {
     const div = document.createElement('div');
     div.className = 'st-slot' + (c ? ' occupied' : '');
     div.textContent = c ? '𓂀 SET' : '';
+    if (owner === 'player') {
+      div.onclick = () => onSTSlotClick('player', i);
+    }
     el.appendChild(div);
   });
 }
@@ -1028,6 +1132,7 @@ function renderMonsters(elId, side, owner) {
   const el = document.getElementById(elId);
   el.innerHTML = '';
   const oppOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
+  const phase = PHASES[gameState.phaseIndex];
 
   side.monsters.forEach((m, i) => {
     const div = document.createElement('div');
@@ -1037,6 +1142,11 @@ function renderMonsters(elId, side, owner) {
       const sub = m.subType === 'fusion' ? 'card-fusion' : (m.subType === 'effect' ? 'card-effect' : 'card-normal');
       div.classList.add('occupied', sub, m.faceDown ? 'face-down' : (m.pos === 'ATK' ? 'atk-pos' : 'def-pos'));
       if (m.hasAttacked) div.classList.add('has-attacked');
+
+      if (phase === 'BATTLE' && owner === gameState.turnOwner && !m.faceDown && m.pos === 'ATK' && !m.hasAttacked && !isAITurn()) {
+        div.classList.add('can-attack');
+      }
+
       if (owner === 'player' && gameState.selectedFieldSlot === i) div.classList.add('selected');
       if (owner === 'player' && gameState.tributeSelected.includes(i)) div.classList.add('tribute-selected');
       if (gameState.attackTargetMode && owner === oppOwner) div.classList.add('targetable');
@@ -1062,6 +1172,21 @@ function renderMonsters(elId, side, owner) {
         }
       }
     }
+
+    div.onmouseenter = () => {
+      if (gameState.attackTargetMode && owner !== gameState.turnOwner && m && gameState.selectedFieldSlot !== null && typeof vfxPreviewAttack === 'function') {
+        const attacker = gameState.player.monsters[gameState.selectedFieldSlot];
+        if (!attacker) return;
+        const atkSt = getEffectiveStats(attacker, 'player');
+        let label = 'ATK ' + atkSt.atk + ' ⚔ ?';
+        if (!m.faceDown) {
+          const defSt = getEffectiveStats(m, owner);
+          const defVal = m.pos === 'ATK' ? defSt.atk : defSt.def;
+          label = atkSt.atk + ' ⚔ ' + defVal;
+        }
+        vfxPreviewAttack('player', gameState.selectedFieldSlot, owner, i, label);
+      }
+    };
 
     div.onclick = () => onMonsterSlotClick(owner, i);
     el.appendChild(div);
