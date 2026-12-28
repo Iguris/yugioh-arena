@@ -9,11 +9,6 @@ const CHARACTER_PROFILES = {
   MAI:   { title: '🪶 MAI VALENTINE (1999)' }
 };
 
-/* ============================================================
-   DECK RECIPES — cada deck DEVE ter exatamente 40 cartas.
-   Cartas repetidas = linhas repetidas (mesmo `id`).
-   O `uid` único é gerado em createDeck().
-   ============================================================ */
 const DECK_RECIPES = {
   YUGI: [
     { id: 'y1', icon: '🧙‍♂️', name: 'Mago Negro', type: 'monster', subType: 'normal', level: 7, atk: 2500, def: 2100, attr: 'DARK', desc: 'O mago definitivo em termos de ataque e defesa (2 Tributos).' },
@@ -44,18 +39,18 @@ const DECK_RECIPES = {
     { id: 'y19', icon: '🐲', name: 'Serpente Marinha Kairyu', type: 'monster', subType: 'normal', level: 5, atk: 1800, def: 1500, attr: 'WATER', desc: 'Dragão marinho temido nos mares antigos (1 Tributo).' },
     { id: 'y12', icon: '🦔', name: 'Kuriboh', type: 'monster', subType: 'effect', level: 1, atk: 300, def: 200, attr: 'DARK', desc: '[Efeito] Pequena criatura peluda das trevas.' },
     { id: 'y12', icon: '🦔', name: 'Kuriboh', type: 'monster', subType: 'effect', level: 1, atk: 300, def: 200, attr: 'DARK', desc: '[Efeito] Pequena criatura peluda das trevas.' },
-    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 'y13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
     { id: 's2', icon: '🕳️', name: 'Buraco Negro', type: 'spell', subType: 'normal', effect: 'destroy_all', desc: 'Destrói todos os monstros no campo.' },
     { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
     { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
     { id: 's5', icon: '🌑', name: 'Yami (Trevas)', type: 'spell', subType: 'field', fieldTheme: 'yami', effect: 'field_yami', desc: 'Campo 1999: Monstros DARK ganham +300 ATK/DEF.' },
     { id: 's5', icon: '🌑', name: 'Yami (Trevas)', type: 'spell', subType: 'field', fieldTheme: 'yami', effect: 'field_yami', desc: 'Campo 1999: Monstros DARK ganham +300 ATK/DEF.' },
     { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' }
   ],
 
   KAIBA: [
@@ -85,12 +80,12 @@ const DECK_RECIPES = {
     { id: 'k17', icon: '🐕', name: 'Cão Infernal', type: 'monster', subType: 'normal', level: 4, atk: 1700, def: 1400, attr: 'DARK', desc: 'Fera de três cabeças guardiã do submundo.' },
     { id: 'k18', icon: '🦅', name: 'Águia Caçadora', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1100, attr: 'WIND', desc: 'Ave gigante dos picos montanhosos.' },
     { id: 'k19', icon: '🪨', name: 'Ogro da Rocha', type: 'monster', subType: 'normal', level: 3, atk: 800, def: 1200, attr: 'EARTH', desc: 'Criatura feita de granito puro.' },
-    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Comandante supremo que guia os dragões em combate.' },
-    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Comandante supremo que guia os dragões em combate.' },
-    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Dragões que você controla ganham +300 ATK/DEF.' },
+    { id: 'k12', icon: '🧙', name: 'Senhor dos Dragões', type: 'monster', subType: 'effect', level: 4, atk: 1200, def: 1100, attr: 'DARK', desc: '[Efeito] Dragões que você controla ganham +300 ATK/DEF.' },
+    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 'k13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
     { id: 's6', icon: '⚡', name: 'Raigeki', type: 'spell', subType: 'normal', effect: 'destroy_opp_monsters', desc: 'Destrói todos os monstros controlados pelo seu oponente.' },
     { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
     { id: 's7', icon: '✨', name: 'Espadas da Luz Reveladora', type: 'spell', subType: 'normal', effect: 'heal_1000', desc: 'Recupera 1000 Pontos de Vida.' },
@@ -98,7 +93,7 @@ const DECK_RECIPES = {
     { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
     { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
     { id: 't3', icon: '🛢️', name: 'Cilindro Mágico', type: 'trap', subType: 'normal', effect: 'magic_cylinder', desc: 'Nega o ataque e causa dano igual ao ATK do atacante.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' }
   ],
 
   JOEY: [
@@ -128,20 +123,20 @@ const DECK_RECIPES = {
     { id: 'j15', icon: '🦏', name: 'Rinoceronte Blindado', type: 'monster', subType: 'normal', level: 4, atk: 1400, def: 1300, attr: 'EARTH', desc: 'Fera da savana que derruba qualquer defesa.' },
     { id: 'j16', icon: '🐆', name: 'Leopardo Caçador', type: 'monster', subType: 'normal', level: 4, atk: 1600, def: 1200, attr: 'EARTH', desc: 'Predador ágil das florestas densas.' },
     { id: 'j17', icon: '🦍', name: 'Gorila Gigante', type: 'monster', subType: 'normal', level: 4, atk: 1500, def: 1400, attr: 'EARTH', desc: 'Besta primata de força descomunal.' },
-    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito] Manipulador das engrenagens do tempo e da fusão.' },
-    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito] Manipulador das engrenagens do tempo e da fusão.' },
-    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito FLIP] Quando virado, destrói 1 monstro do oponente.' },
+    { id: 'j12', icon: '⏰', name: 'Mago do Tempo', type: 'monster', subType: 'effect', level: 2, atk: 500, def: 400, attr: 'LIGHT', desc: '[Efeito FLIP] Quando virado, destrói 1 monstro do oponente.' },
+    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 'j13', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
     { id: 's2', icon: '🕳️', name: 'Buraco Negro', type: 'spell', subType: 'normal', effect: 'destroy_all', desc: 'Destrói todos os monstros no campo.' },
     { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
     { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
     { id: 's9', icon: '🌲', name: 'Floresta', type: 'spell', subType: 'field', fieldTheme: 'forest', effect: 'field_forest', desc: 'Campo 1999: Monstros EARTH ganham +300 ATK/DEF.' },
     { id: 's9', icon: '🌲', name: 'Floresta', type: 'spell', subType: 'field', fieldTheme: 'forest', effect: 'field_forest', desc: 'Campo 1999: Monstros EARTH ganham +300 ATK/DEF.' },
     { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' },
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' }
   ],
 
   MAI: [
@@ -171,12 +166,12 @@ const DECK_RECIPES = {
     { id: 'm15', icon: '🕊️', name: 'Pombo Celestial', type: 'monster', subType: 'normal', level: 3, atk: 1000, def: 1000, attr: 'LIGHT', desc: 'Mensageiro alado dos templos elevados.' },
     { id: 'm16', icon: '🪽', name: 'Valquíria Alada', type: 'monster', subType: 'normal', level: 4, atk: 1450, def: 1350, attr: 'LIGHT', desc: 'Guerreira celestial que domina os ventos.' },
     { id: 'm17', icon: '🐲', name: 'Serpente Alada', type: 'monster', subType: 'normal', level: 5, atk: 1900, def: 1600, attr: 'WIND', desc: 'Dragão serpentino dos céus tempestuosos (1 Tributo).' },
-    { id: 'm2', icon: '🦅', name: 'Irmãs de Lady Harpia', type: 'monster', subType: 'effect', level: 6, atk: 1950, def: 2100, attr: 'WIND', desc: '[Efeito] Trio letal das harpias dos céus (1 Tributo).' },
-    { id: 'm3', icon: '🐲', name: 'Dragão de Estimação da Harpia', type: 'monster', subType: 'effect', level: 7, atk: 2000, def: 2500, attr: 'WIND', desc: '[Efeito] Dragão guardião fiel das harpias (2 Tributos).' },
-    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito] Inseto perigoso que espreita em posição de defesa.' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
-    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros do seu campo para invocar um Monstro de Fusão!' },
+    { id: 'm2', icon: '🦅', name: 'Irmãs de Lady Harpia', type: 'monster', subType: 'effect', level: 6, atk: 1950, def: 2100, attr: 'WIND', desc: '[Efeito] Ganha +500 ATK/DEF por cada Lady Harpia no seu campo (1 Tributo).' },
+    { id: 'm3', icon: '🐲', name: 'Dragão de Estimação da Harpia', type: 'monster', subType: 'effect', level: 7, atk: 2000, def: 2500, attr: 'WIND', desc: '[Efeito] Ganha +300 ATK/DEF por cada Lady Harpia no seu campo (2 Tributos).' },
+    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 'm12', icon: '🪲', name: 'Inseto Devorador de Homens', type: 'monster', subType: 'effect', level: 2, atk: 450, def: 600, attr: 'EARTH', desc: '[Efeito FLIP] Quando virado, ganha +500 ATK/DEF.' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
+    { id: 's1', icon: '🌀', name: 'Polimerização', type: 'spell', subType: 'fusion_spell', effect: 'fusion_summon', desc: 'Funde 2 monstros (mão ou campo) para invocar um Monstro de Fusão!' },
     { id: 's6', icon: '⚡', name: 'Raigeki', type: 'spell', subType: 'normal', effect: 'destroy_opp_monsters', desc: 'Destrói todos os monstros controlados pelo seu oponente.' },
     { id: 's3', icon: '🏺', name: 'Pote da Ganância', type: 'spell', subType: 'normal', effect: 'draw_2', desc: 'Compre 2 cartas do seu Deck.' },
     { id: 's4', icon: '💥', name: 'Fissura', type: 'spell', subType: 'normal', effect: 'destroy_lowest', desc: 'Destrói o monstro virado para cima do oponente com o menor ATK.' },
@@ -184,36 +179,65 @@ const DECK_RECIPES = {
     { id: 's8', icon: '⛰️', name: 'Montanha', type: 'spell', subType: 'field', fieldTheme: 'mountain', effect: 'field_mountain', desc: 'Campo 1999: Monstros LIGHT e WIND ganham +300 ATK/DEF.' },
     { id: 't1', icon: '🪞', name: 'Força Espelho', type: 'trap', subType: 'normal', effect: 'mirror_force', desc: 'Quando o oponente atacar, destrói todos os monstros dele em ATK.' },
     { id: 't3', icon: '🛢️', name: 'Cilindro Mágico', type: 'trap', subType: 'normal', effect: 'magic_cylinder', desc: 'Nega o ataque e causa dano igual ao ATK do atacante.' },
-    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente atacar, destrói o monstro atacante se tiver 1000+ ATK.' }
+    { id: 't2', icon: '🕳️', name: 'Buraco Armadilha', type: 'trap', subType: 'normal', effect: 'trap_hole', desc: 'Quando o oponente invocar um monstro com 1000+ ATK, destrói-o.' }
   ]
 };
 
-/* ============================================================
-   FUSÕES — Extra Deck (5 cartas) compartilhado.
-   Antes este array NÃO era exposto por createDeck().
-   ============================================================ */
 const FUSION_MONSTERS = [
-  { id: 'f1', icon: '🐲', name: 'Dragão Milenar',               type: 'monster', subType: 'fusion', level: 7,  atk: 2400, def: 2000, attr: 'WIND',  desc: '[Fusão 1999] Dragão Bebê + Mago do Tempo (ou 2 monstros).' },
-  { id: 'f2', icon: '👑', name: 'Dragão Supremo de Olhos Azuis', type: 'monster', subType: 'fusion', level: 12, atk: 4500, def: 3800, attr: 'LIGHT', desc: '[Fusão 1999] A forma definitiva do Dragão Branco!' },
-  { id: 'f3', icon: '⚡', name: 'Dragão Caveira Negro',          type: 'monster', subType: 'fusion', level: 9,  atk: 3200, def: 2500, attr: 'DARK',  desc: '[Fusão 1999] Caveira Invocada + Dragão Negro.' },
+  { id: 'f1', icon: '🐲', name: 'Dragão Milenar',               type: 'monster', subType: 'fusion', level: 7,  atk: 2400, def: 2000, attr: 'WIND',  desc: '[Fusão 1999] Dragão Bebê + Mago do Tempo.' },
+  { id: 'f2', icon: '👑', name: 'Dragão Supremo de Olhos Azuis', type: 'monster', subType: 'fusion', level: 12, atk: 4500, def: 3800, attr: 'LIGHT', desc: '[Fusão 1999] 2x Dragão Branco de Olhos Azuis.' },
+  { id: 'f3', icon: '⚡', name: 'Dragão Caveira Negro',          type: 'monster', subType: 'fusion', level: 9,  atk: 3200, def: 2500, attr: 'DARK',  desc: '[Fusão 1999] Caveira Invocada + Maldição do Dragão.' },
   { id: 'f4', icon: '🗡️', name: 'Espadachim das Chamas',        type: 'monster', subType: 'fusion', level: 5,  atk: 1800, def: 1600, attr: 'FIRE',  desc: '[Fusão 1999] Guerreiro Masaki + Manipulador de Chamas.' },
-  { id: 'f5', icon: '🐉', name: 'Gaia, o Campeão Dragão',        type: 'monster', subType: 'fusion', level: 7,  atk: 2600, def: 2100, attr: 'WIND',  desc: '[Fusão 1999] Gaia, o Cavaleiro Feroz + Maldição do Dragão.' }
+  { id: 'f5', icon: '🐉', name: 'Gaia, o Campeão Dragão',        type: 'monster', subType: 'fusion', level: 7,  atk: 2600, def: 2100, attr: 'WIND',  desc: '[Fusão 1999] Gaia, o Cavaleiro Feroz + Maldição do Dragão.' },
+  { id: 'f6', icon: '🦅', name: 'Cyber-Harpia',                 type: 'monster', subType: 'fusion', level: 6,  atk: 2300, def: 1800, attr: 'WIND',  desc: '[Fusão 1999] Lady Harpia + Pássaro Caveira Vermelho.' }
 ];
 
 /* ============================================================
-   UID único — antes usava .substr(2,4) (deprecated) e podia
-   colidir em raras execuções. Agora é substring + counter.
+   RECEITAS DE FUSÃO — regras 1999 (determinístico).
    ============================================================ */
+const FUSION_RECIPES = [
+  { result: 'f1', materials: ['Dragão Bebê', 'Mago do Tempo'] },
+  { result: 'f2', materials: ['Dragão Branco de Olhos Azuis', 'Dragão Branco de Olhos Azuis'] },
+  { result: 'f3', materials: ['Caveira Invocada', 'Maldição do Dragão'] },
+  { result: 'f4', materials: ['Guerreiro Masaki', 'Manipulador de Chamas'] },
+  { result: 'f5', materials: ['Gaia, o Cavaleiro Feroz', 'Maldição do Dragão'] },
+  { result: 'f6', materials: ['Lady Harpia', 'Pássaro Caveira Vermelho'] }
+];
+
+function matchesRecipe(availableNames, requiredNames) {
+  if (availableNames.length !== requiredNames.length) return false;
+  const copy = availableNames.map(n => n.toLowerCase());
+  for (const req of requiredNames) {
+    const idx = copy.indexOf(req.toLowerCase());
+    if (idx === -1) return false;
+    copy.splice(idx, 1);
+  }
+  return true;
+}
+
+/* pool: array de { src:'field'|'hand', idx, name } */
+function findFusionCombo(pool) {
+  if (!pool || pool.length < 2) return null;
+  for (let i = 0; i < pool.length; i++) {
+    for (let j = i + 1; j < pool.length; j++) {
+      const names = [pool[i].name, pool[j].name];
+      for (const r of FUSION_RECIPES) {
+        if (matchesRecipe(names, r.materials)) {
+          const result = FUSION_MONSTERS.find(f => f.id === r.result);
+          if (result) return { materials: [pool[i], pool[j]], result };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 let _uidCounter = 0;
 function _makeUid(cardId) {
   _uidCounter++;
   return cardId + '_' + _uidCounter + '_' + Math.random().toString(36).substring(2, 6);
 }
 
-/* ============================================================
-   Shuffle Fisher-Yates — substitui o sort(()=>Math.random()-0.5)
-   enviesado.
-   ============================================================ */
 function _shuffle(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -223,43 +247,23 @@ function _shuffle(arr) {
   return a;
 }
 
-/* ============================================================
-   createDeck — retorna as 40 cartas do main deck, com uid único,
-   já embaralhado. Valida contagem.
-   ============================================================ */
 function createDeck(deckKey = 'YUGI') {
   const list = DECK_RECIPES[deckKey];
-  if (!list) {
-    console.warn('[cards] Deck desconhecido:', deckKey, '— usando YUGI.');
-  }
+  if (!list) console.warn('[cards] Deck desconhecido:', deckKey, '— usando YUGI.');
   const source = list || DECK_RECIPES.YUGI;
-
-  if (source.length !== 40) {
-    console.warn(`[cards] Deck ${deckKey} tem ${source.length} cartas (esperado 40).`);
-  }
-
+  if (source.length !== 40) console.warn(`[cards] Deck ${deckKey} tem ${source.length} cartas (esperado 40).`);
   const deck = source.map(card => ({ ...card, uid: _makeUid(card.id) }));
   return _shuffle(deck);
 }
 
-/* ============================================================
-   createExtraDeck — NOVO. Retorna as 5 fusões prontas para
-   ir para a Extra Deck. Sem isto, Polimerização não tem alvo.
-   ============================================================ */
 function createExtraDeck() {
   return FUSION_MONSTERS.map(card => ({ ...card, uid: _makeUid(card.id) }));
 }
 
-/* ============================================================
-   Lookup por id (útil para o engine resolver fusões via
-   FUSION_MONSTERS.find(f => f.id === 'f1') etc.)
-   ============================================================ */
 const ALL_CARDS_BY_ID = (() => {
   const map = {};
   for (const key of Object.keys(DECK_RECIPES)) {
     for (const card of DECK_RECIPES[key]) {
-      // Não sobrescreve: se o mesmo id aparecer em decks diferentes,
-      // mantemos o primeiro (as cartas são equivalentes).
       if (!map[card.id]) map[card.id] = card;
     }
   }
@@ -267,10 +271,11 @@ const ALL_CARDS_BY_ID = (() => {
   return map;
 })();
 
-/* Exposição global para scripts clássicos (não-modules) */
 window.CHARACTER_PROFILES = CHARACTER_PROFILES;
 window.DECK_RECIPES       = DECK_RECIPES;
 window.FUSION_MONSTERS    = FUSION_MONSTERS;
+window.FUSION_RECIPES     = FUSION_RECIPES;
 window.ALL_CARDS_BY_ID    = ALL_CARDS_BY_ID;
 window.createDeck         = createDeck;
 window.createExtraDeck    = createExtraDeck;
+window.findFusionCombo    = findFusionCombo;

@@ -1,4 +1,5 @@
 let audioCtx = null;
+let audioUnlocked = false;   // true após o primeiro gesto real do usuário
 let isMuted = false;
 let bgmTimer = null;
 let bgmStep = 0;
@@ -33,21 +34,26 @@ const EGYPT_MELODY = [
    AUTOPLAY: navegadores exigem gesto do usuário para destravar
    o AudioContext. Registramos listeners "once" para o primeiro
    click/tecla/touch — assim que o usuário interagir, o contexto
-   fica permanentemente "running".
+   fica permanentemente "running" e o áudio é liberado.
    ============================================================ */
 function unlockAudioOnGesture() {
   const unlock = () => {
+    audioUnlocked = true;
     ensureAudio();
-    document.removeEventListener('pointerdown', unlock);
-    document.removeEventListener('keydown', unlock);
-    document.removeEventListener('touchstart', unlock);
   };
-  document.addEventListener('pointerdown', unlock);
-  document.addEventListener('keydown', unlock);
-  document.addEventListener('touchstart', unlock);
+  document.addEventListener('pointerdown', unlock, { once: true });
+  document.addEventListener('keydown',     unlock, { once: true });
+  document.addEventListener('touchstart',  unlock, { once: true });
 }
 unlockAudioOnGesture();
 
+/* ============================================================
+   ensureAudio: cria o AudioContext (se necessário) e tenta
+   resumir. Retorna true somente após o primeiro gesto do
+   usuário — evita agendar notas enquanto o contexto está
+   suspenso no carregamento (o que causaria um "burst" de
+   oscillators ao retomar).
+   ============================================================ */
 function ensureAudio() {
   if (!audioCtx) {
     const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -59,13 +65,16 @@ function ensureAudio() {
       return false;
     }
   }
+
   if (audioCtx.state === 'suspended') {
     // resume() é Promise — não await para não travar o caller.
-    // Se ainda estiver suspended, o próximo gesto do usuário
-    // (via unlockAudioOnGesture) resolve.
     audioCtx.resume().catch(() => {});
   }
-  return audioCtx.state === 'running';
+
+  // Só permite agendar som depois de um gesto real do usuário.
+  // Após o gesto, permitimos agendar mesmo que o resume ainda
+  // não tenha completado — o som sai assim que o contexto retomar.
+  return audioUnlocked;
 }
 
 function playBgmNote(freq, duration) {
@@ -246,11 +255,16 @@ function playSound(event) {
 }
 
 /* ============================================================
-   CLEANUP — evita vazar AudioContext em reload/navegação
+   CLEANUP — evita vazar AudioContext em reload/navegação.
+   Também zera audioCtx/audioUnlocked para que, se a página for
+   restaurada do bfcache, um novo contexto possa ser criado e um
+   novo gesto do usuário volte a liberar o áudio.
    ============================================================ */
 window.addEventListener('beforeunload', () => {
   stopEgyptianBGM();
   if (audioCtx && audioCtx.state !== 'closed') {
     audioCtx.close().catch(() => {});
   }
+  audioCtx = null;
+  audioUnlocked = false;
 });

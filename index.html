@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>Yu-Gi-Oh! — Forbidden Duel Arena 1999</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="game-container">
     <!-- MENU INICIAL 1999 -->
-    <div id="main-menu" class="main-menu-overlay">
+    <div id="main-menu" class="main-menu-overlay" role="dialog" aria-label="Menu inicial">
       <div class="menu-pyramid-bg"></div>
       <div class="menu-header">
         <div class="menu-era-tag">KONAMI • EDITION 1999</div>
@@ -64,16 +65,16 @@
 
     <!-- BARRA SUPERIOR -->
     <div class="settings-bar">
-      <button type="button" onclick="returnToMenu()">☰ MENU</button>
+      <button type="button" onclick="returnToMenu()" aria-label="Voltar ao menu">☰ MENU</button>
       <button type="button" id="mode-pve" class="active" onclick="setGameMode('PVE')">1P</button>
       <button type="button" id="mode-aivai" onclick="setGameMode('AIVAI')">IA</button>
-      <select id="speed-select" onchange="setGameSpeed(this.value)">
+      <select id="speed-select" aria-label="Velocidade do jogo" autocomplete="off" onchange="setGameSpeed(this.value)">
         <option value="1000">1x</option>
         <option value="500">2x</option>
         <option value="200">5x</option>
       </select>
-      <button type="button" id="mute-btn" onclick="toggleMute()">🔊</button>
-      <button type="button" id="restart-btn" onclick="initGame()">↻</button>
+      <button type="button" id="mute-btn" aria-label="Alternar som" title="Alternar som" onclick="toggleMute()">🔊</button>
+      <button type="button" id="restart-btn" aria-label="Reiniciar duelo" title="Reiniciar duelo" onclick="initGame()">↻</button>
     </div>
 
     <!-- INFO OPONENTE -->
@@ -83,7 +84,8 @@
       <span class="zone-counters">
         MÃO <b id="opp-hand-count">5</b> •
         DECK <b id="opp-deck-count">35</b> •
-        <a href="#" role="button" onclick="inspectZone('opp','gy');return false;">GY <b id="opp-gy-count">0</b></a>
+        <a href="#" role="button" onclick="inspectZone('opp','gy');return false;">GY <b id="opp-gy-count">0</b></a> •
+        <a href="#" role="button" onclick="inspectZone('opp','extra');return false;">EX <b id="opp-extra-count">5</b></a>
       </span>
     </div>
 
@@ -104,7 +106,7 @@
           <div class="action-buttons">
             <button type="button" id="direct-attack-btn" style="display:none;" onclick="executeDirectAttack()">⚔️ DIRETO</button>
             <button type="button" id="confirm-tribute-btn" style="display:none;" onclick="confirmTributeSummon()">🔥 TRIBUTAR</button>
-            <button type="button" id="cancel-action-btn" style="display:none;" onclick="cancelSelection()">✖</button>
+            <button type="button" id="cancel-action-btn" style="display:none;" aria-label="Cancelar seleção" onclick="cancelSelection()">✖</button>
             <button type="button" id="next-phase-btn" onclick="nextPhase()">FASE ➔</button>
           </div>
         </div>
@@ -119,7 +121,7 @@
       <button type="button" id="inspect-field-btn" onclick="inspectSelectedMonster()">🔍 VER CARTA</button>
       <button type="button" id="change-pos-btn" onclick="changeMonsterPosition()">🔄 POSIÇÃO</button>
       <button type="button" id="flip-summon-btn" style="display:none;" onclick="flipSummonMonster()">👁️ VIRAR</button>
-      <button type="button" onclick="cancelSelection()">✖</button>
+      <button type="button" onclick="cancelSelection()" aria-label="Cancelar seleção">✖</button>
     </div>
 
     <!-- INFO JOGADOR -->
@@ -143,7 +145,7 @@
     <div id="battle-log" class="battle-log" aria-live="polite"></div>
 
     <!-- MODAL DE CARTA / AÇÃO -->
-    <div id="modal-overlay" class="modal-overlay" style="display:none;">
+    <div id="modal-overlay" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-title">
       <div class="modal-box">
         <div id="modal-card-preview" class="card-preview-frame" style="display:none;"></div>
         <h3 id="modal-title">Ação</h3>
@@ -157,6 +159,8 @@
 
   <script src="audio.js"></script>
   <script src="cards.js"></script>
+  <script src="vfx.js"></script>
+  <script src="cardFrames.js"></script>
   <script src="engine.js"></script>
   <script src="ai.js"></script>
 </body>

@@ -19,6 +19,7 @@ let gameState = {
   attackTargetMode: false,
   discardMode: false,
   aiTimer: null,
+  inDamageStep: false,
   displayedLP: { player: 4000, opp: 4000 },
   player: { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
   opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
@@ -35,11 +36,8 @@ function getSideLabel(owner) {
 
 function selectMenuChar(side, charKey) {
   if (typeof playSound === 'function') playSound('draw');
-  if (side === 'player') {
-    gameState.playerDeckKey = charKey;
-  } else {
-    gameState.oppDeckKey = charKey;
-  }
+  if (side === 'player') gameState.playerDeckKey = charKey;
+  else gameState.oppDeckKey = charKey;
   const gridId = side === 'player' ? 'player-char-grid' : 'opp-char-grid';
   document.querySelectorAll('#' + gridId + ' .char-card').forEach(el => {
     el.classList.toggle('selected', el.dataset.char === charKey);
@@ -89,20 +87,28 @@ function triggerScreenShake() {
 function animateLP(owner, targetLP) {
   const startLP = gameState.displayedLP[owner];
   const lpEl = document.getElementById(owner + '-lp');
-  if (startLP === targetLP) {
+  const delta = targetLP - startLP;
+
+  if (delta === 0) {
     if (lpEl) lpEl.textContent = targetLP;
     return;
   }
+
   const bar = document.getElementById(owner + '-info-bar');
-  const cls = targetLP < startLP ? 'lp-damage' : 'lp-heal';
+  const cls = delta < 0 ? 'lp-damage' : 'lp-heal';
   if (bar) bar.classList.add(cls);
-  if (targetLP < startLP) triggerScreenShake();
+
+  if (delta < 0) {
+    triggerScreenShake();
+    if (typeof vfxDamageFlash === 'function') vfxDamageFlash();
+  }
+  if (typeof vfxDamageNumber === 'function') vfxDamageNumber(owner, delta);
 
   let step = 0;
   const steps = 14;
   const timer = setInterval(() => {
     step++;
-    const val = Math.round(startLP + ((targetLP - startLP) * (step / steps)));
+    const val = Math.round(startLP + (delta * (step / steps)));
     gameState.displayedLP[owner] = val;
     if (lpEl) lpEl.textContent = val;
     if (step % 2 === 0 && typeof playSound === 'function') playSound('lp_tick');
@@ -128,6 +134,7 @@ function setGameSpeed(val) {
 
 function initGame() {
   clearTimeout(gameState.aiTimer);
+  if (typeof _resetVFXState === 'function') _resetVFXState();
   const pInfo = CHARACTER_PROFILES[gameState.playerDeckKey] || { title: 'DUELISTA' };
   const oInfo = CHARACTER_PROFILES[gameState.oppDeckKey] || { title: 'OPONENTE' };
 
@@ -150,6 +157,7 @@ function initGame() {
     attackTargetMode: false,
     discardMode: false,
     aiTimer: null,
+    inDamageStep: false,
     displayedLP: { player: 4000, opp: 4000 },
     player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
     opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
@@ -170,7 +178,7 @@ function initGame() {
   drawCard('player', true);
   gameState.phaseIndex = 1;
 
-  logMsg('Mão inicial: 5 cartas + 1 saque por turno. Limite de 6 na End Phase.');
+  logMsg('Regras 1999-2004: Turno 1 sem Battle Phase. Limite de 6 na End Phase.');
   renderAll();
   if (gameState.mode === 'AIVAI') scheduleAI();
 }
@@ -216,15 +224,45 @@ function checkDeckOut(owner) {
   openEndModal();
 }
 
-function getEffectiveStats(monster) {
+/* ============================================================
+   Stats efetivos — inclui efeitos contínuos 1999
+   ============================================================ */
+function getEffectiveStats(monster, ownerKey) {
   let atk = monster.atk;
   let def = monster.def;
+
+  /* Bônus de FLIP (Inseto Devorador) */
+  if (monster.flipBonus) { atk += monster.flipBonus; def += monster.flipBonus; }
+
+  /* Field Spell */
   const fs = gameState.fieldSpell;
   if (fs) {
     if (fs.card.effect === 'field_yami' && monster.attr === 'DARK') { atk += 300; def += 300; }
     if (fs.card.effect === 'field_forest' && monster.attr === 'EARTH') { atk += 300; def += 300; }
     if (fs.card.effect === 'field_mountain' && (monster.attr === 'LIGHT' || monster.attr === 'WIND')) { atk += 300; def += 300; }
   }
+
+  /* Efeitos contínuos de monstros (regras 1999) */
+  if (ownerKey && gameState[ownerKey]) {
+    const side = gameState[ownerKey];
+
+    if (monster.name === 'Irmãs de Lady Harpia') {
+      const harpieCount = side.monsters.filter(m => m && m.name === 'Lady Harpia').length;
+      if (harpieCount > 0) { atk += 500 * harpieCount; def += 500 * harpieCount; }
+    }
+
+    if (monster.name === 'Dragão de Estimação da Harpia') {
+      const harpieCount = side.monsters.filter(m => m && m.name === 'Lady Harpia').length;
+      atk += 300 * harpieCount;
+      def += 300 * harpieCount;
+    }
+
+    if (monster.name && monster.name !== 'Senhor dos Dragões' && monster.name.toLowerCase().includes('dragão')) {
+      const lordCount = side.monsters.filter(m => m && m.name === 'Senhor dos Dragões').length;
+      if (lordCount > 0) { atk += 300 * lordCount; def += 300 * lordCount; }
+    }
+  }
+
   return { atk: Math.max(0, atk), def: Math.max(0, def) };
 }
 
@@ -334,24 +372,108 @@ function confirmTributeSummon() {
   summonMonster('player', p.handIndex, p.pos, p.faceDown, [...gameState.tributeSelected]);
 }
 
+/* ============================================================
+   BLOCO 4.1 — summonMonster() com CUT-IN
+   ============================================================ */
 function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
   const side = gameState[owner];
   const card = side.hand[handIndex];
   if (!card) return;
+
   tributeSlots.forEach(s => {
     if (side.monsters[s]) {
       side.gy.push(side.monsters[s]);
       side.monsters[s] = null;
     }
   });
+
   const slot = side.monsters.findIndex(m => m === null);
   if (slot === -1) return;
+
   side.hand.splice(handIndex, 1);
   side.monsters[slot] = { ...card, pos, faceDown, hasAttacked: false, canChangePos: false };
+
   if (owner === gameState.turnOwner) gameState.normalSummonUsed = true;
   if (typeof playSound === 'function') playSound('summon');
   logMsg(getSideLabel(owner) + (faceDown ? ' baixou um monstro' : ' invocou ' + card.name) + ' em ' + pos + '.');
+
+  /* CUT-IN para invocação face-up */
+  if (!faceDown && typeof playCutIn === 'function') {
+    playCutIn(card, { kind: 'summon', owner: owner });
+  }
+
+  if (!faceDown) {
+    triggerTrapHoleOnSummon(owner, slot);
+  }
+
   cancelSelection();
+}
+
+/* ============================================================
+   BLOCO 4.3 — triggerTrapHoleOnSummon() com CUT-IN
+   ============================================================ */
+function triggerTrapHoleOnSummon(summonOwner, slotIdx) {
+  const summonedSide = gameState[summonOwner];
+  const summoned = summonedSide.monsters[slotIdx];
+  if (!summoned || summoned.faceDown) return;
+
+  const oppOwner = summonOwner === 'player' ? 'opp' : 'player';
+  const oppSide = gameState[oppOwner];
+
+  const trapIdx = oppSide.st.findIndex(s =>
+    s && s.type === 'trap' && s.effect === 'trap_hole' && s.setTurn < gameState.turn
+  );
+  if (trapIdx === -1) return;
+
+  const stats = getEffectiveStats(summoned, summonOwner);
+  if (stats.atk < 1000) return;
+
+  const trap = oppSide.st[trapIdx];
+  oppSide.st[trapIdx] = null;
+  oppSide.gy.push(trap);
+
+  if (typeof playSound === 'function') playSound('trap');
+  logMsg('ARMADILHA: Buraco Armadilha destruiu ' + summoned.name + '!');
+
+  /* CUT-IN para armadilha (dono é o oponente de quem invocou) */
+  if (typeof playCutIn === 'function') {
+    playCutIn(trap, { kind: 'trap', owner: oppOwner });
+  }
+
+  summonedSide.gy.push(summoned);
+  summonedSide.monsters[slotIdx] = null;
+
+  if (typeof playSound === 'function') playSound('destroy');
+}
+
+function triggerFlipEffect(owner, slotIdx) {
+  const m = gameState[owner].monsters[slotIdx];
+  if (!m) return;
+
+  const oppOwner = owner === 'player' ? 'opp' : 'player';
+  const oppSide = gameState[oppOwner];
+
+  /* Inseto Devorador de Homens: +500 ATK/DEF */
+  if (m.name === 'Inseto Devorador de Homens') {
+    m.flipBonus = (m.flipBonus || 0) + 500;
+    logMsg('Efeito FLIP: ' + m.name + ' ganhou +500 ATK/DEF!');
+    if (typeof playSound === 'function') playSound('summon');
+  }
+
+  /* Mago do Tempo: destrói 1 monstro do oponente */
+  if (m.name === 'Mago do Tempo') {
+    const oppMonsters = oppSide.monsters
+      .map((mon, i) => mon ? i : -1)
+      .filter(i => i !== -1);
+    if (oppMonsters.length > 0) {
+      const targetSlot = oppMonsters[0];
+      const target = oppSide.monsters[targetSlot];
+      oppSide.gy.push(target);
+      oppSide.monsters[targetSlot] = null;
+      logMsg('Efeito FLIP: ' + m.name + ' destruiu ' + target.name + '!');
+      if (typeof playSound === 'function') playSound('destroy');
+    }
+  }
 }
 
 function setSpellOrTrap(owner, handIndex) {
@@ -365,6 +487,9 @@ function setSpellOrTrap(owner, handIndex) {
   cancelSelection();
 }
 
+/* ============================================================
+   BLOCO 4.2 — activateSpell() com CUT-IN
+   ============================================================ */
 function activateSpell(owner, handIndex) {
   const side = gameState[owner];
   const oppOwner = owner === 'player' ? 'opp' : 'player';
@@ -372,37 +497,75 @@ function activateSpell(owner, handIndex) {
   const card = side.hand[handIndex];
   if (!card) return;
 
+  /* ===== POLIMERIZAÇÃO ===== */
   if (card.effect === 'fusion_summon') {
-    const mons = side.monsters.map((m, i) => m ? i : -1).filter(i => i !== -1);
-    if (mons.length < 2) {
-      logMsg('Precisa de 2 monstros no campo para Polimerização!');
+    const fieldPool = side.monsters
+      .map((m, i) => m ? { src: 'field', idx: i, name: m.name } : null)
+      .filter(Boolean);
+    const handPool = side.hand
+      .map((c, i) => (i !== handIndex && c.type === 'monster') ? { src: 'hand', idx: i, name: c.name } : null)
+      .filter(Boolean);
+
+    const combo = findFusionCombo([...fieldPool, ...handPool]);
+    if (!combo) {
+      logMsg('Polimerização: nenhum par de materiais válido encontrado!');
+      cancelSelection();
       return;
     }
-    side.hand.splice(handIndex, 1);
-    side.gy.push(card);
-    for (let k = 0; k < 2; k++) {
-      side.gy.push(side.monsters[mons[k]]);
-      side.monsters[mons[k]] = null;
+
+    const fieldMaterialsCount = combo.materials.filter(m => m.src === 'field').length;
+    const hasEmptySlot = side.monsters.some(m => m === null);
+    if (fieldMaterialsCount === 0 && !hasEmptySlot) {
+      logMsg('Polimerização: sem espaço no campo para a Fusão!');
+      cancelSelection();
+      return;
     }
-    const tpl = FUSION_MONSTERS[Math.floor(Math.random() * FUSION_MONSTERS.length)];
+
+    const handRemovals = [handIndex];
+    combo.materials.filter(m => m.src === 'hand').forEach(m => handRemovals.push(m.idx));
+    handRemovals.sort((a, b) => b - a);
+    handRemovals.forEach(idx => {
+      const removed = side.hand.splice(idx, 1)[0];
+      if (removed) side.gy.push(removed);
+    });
+
+    combo.materials.filter(m => m.src === 'field').forEach(m => {
+      side.gy.push(side.monsters[m.idx]);
+      side.monsters[m.idx] = null;
+    });
+
     const empty = side.monsters.findIndex(m => m === null);
+    if (empty === -1) { logMsg('Sem espaço!'); return; }
+
     side.monsters[empty] = {
-      ...tpl,
-      uid: tpl.id + '_' + Date.now(),
+      ...combo.result,
+      uid: combo.result.id + '_' + Date.now(),
       pos: 'ATK',
       faceDown: false,
       hasAttacked: false,
       canChangePos: false
     };
     if (typeof playSound === 'function') playSound('fusion');
-    logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + tpl.name + '!');
+    logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + combo.result.name + '!');
+
+    /* CUT-IN para fusão */
+    if (typeof playCutIn === 'function') {
+      playCutIn(combo.result, { kind: 'fusion', owner: owner });
+    }
+
     cancelSelection();
     return;
   }
 
+  /* ===== MAGIA NORMAL ===== */
   side.hand.splice(handIndex, 1);
   if (typeof playSound === 'function') playSound('spell');
   logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
+
+  /* CUT-IN para magia */
+  if (typeof playCutIn === 'function') {
+    playCutIn(card, { kind: 'spell', owner: owner });
+  }
 
   if (card.effect === 'destroy_all') {
     [side, oppSide].forEach(s => s.monsters.forEach((m, i) => {
@@ -421,7 +584,7 @@ function activateSpell(owner, handIndex) {
     let lowAtk = Infinity;
     oppSide.monsters.forEach((m, i) => {
       if (m && !m.faceDown) {
-        const st = getEffectiveStats(m);
+        const st = getEffectiveStats(m, oppOwner);
         if (st.atk < lowAtk) { lowAtk = st.atk; lowIdx = i; }
       }
     });
@@ -487,28 +650,34 @@ function executeDirectAttack() {
   }
 }
 
+/* ============================================================
+   BLOCO 4.4 — triggerTrapOnAttack() com CUT-IN
+   ============================================================ */
 function triggerTrapOnAttack(defOwner, atkOwner, atkSlot) {
   const defSide = gameState[defOwner];
   const atkSide = gameState[atkOwner];
   const attacker = atkSide.monsters[atkSlot];
   if (!attacker) return false;
-  const trapIdx = defSide.st.findIndex(s => s && s.type === 'trap' && s.setTurn < gameState.turn);
+
+  const trapIdx = defSide.st.findIndex(s =>
+    s && s.type === 'trap' && s.setTurn < gameState.turn
+    && (s.effect === 'mirror_force' || s.effect === 'magic_cylinder')
+  );
   if (trapIdx === -1) return false;
+
   const trap = defSide.st[trapIdx];
-  const stats = getEffectiveStats(attacker);
-  if (trap.effect === 'trap_hole' && stats.atk < 1000) return false;
+  const stats = getEffectiveStats(attacker, atkOwner);
 
   defSide.st[trapIdx] = null;
   defSide.gy.push(trap);
   if (typeof playSound === 'function') playSound('trap');
   logMsg('ARMADILHA: ' + trap.name + '!');
 
-  if (trap.effect === 'trap_hole') {
-    atkSide.gy.push(attacker);
-    atkSide.monsters[atkSlot] = null;
-    if (typeof playSound === 'function') playSound('destroy');
-    return true;
+  /* CUT-IN para armadilha */
+  if (typeof playCutIn === 'function') {
+    playCutIn(trap, { kind: 'trap', owner: defOwner });
   }
+
   if (trap.effect === 'mirror_force') {
     atkSide.monsters.forEach((m, i) => {
       if (m && m.pos === 'ATK') { atkSide.gy.push(m); atkSide.monsters[i] = null; }
@@ -533,7 +702,7 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
 
   if (!triggerTrapOnAttack(defSideOwner, atkOwner, atkSlot)) {
     if (typeof playSound === 'function') playSound('attack');
-    const atkStats = getEffectiveStats(attacker);
+    const atkStats = getEffectiveStats(attacker, atkOwner);
     if (defSlot === null) {
       gameState[defSideOwner].lp = Math.max(0, gameState[defSideOwner].lp - atkStats.atk);
       logMsg(attacker.name + ' atacou diretamente (-' + atkStats.atk + ' LP)!');
@@ -541,8 +710,10 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
       const defSide = gameState[defSideOwner];
       const defender = defSide.monsters[defSlot];
       if (!defender) return;
+      const wasFaceDown = defender.faceDown;
       defender.faceDown = false;
-      const defStats = getEffectiveStats(defender);
+      const defStats = getEffectiveStats(defender, defSideOwner);
+
       if (defender.pos === 'ATK') {
         if (atkStats.atk > defStats.atk) {
           const diff = atkStats.atk - defStats.atk;
@@ -580,6 +751,11 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
           logMsg('Empate na defesa!');
         }
       }
+
+      /* Regra 1999: Flip Effect ao ser atacado (não é Flip Summon) */
+      if (wasFaceDown && defSide.monsters[defSlot] === defender) {
+        triggerFlipEffect(defSideOwner, defSlot);
+      }
     }
   }
   cancelSelection();
@@ -597,6 +773,9 @@ function changeMonsterPosition() {
   renderAll();
 }
 
+/* ============================================================
+   BLOCO 4.5 — flipSummonMonster() com CUT-IN
+   ============================================================ */
 function flipSummonMonster() {
   const idx = gameState.selectedFieldSlot;
   if (idx === null) return;
@@ -607,12 +786,38 @@ function flipSummonMonster() {
   m.canChangePos = true;
   if (typeof playSound === 'function') playSound('summon');
   logMsg('Flip Summon: ' + m.name + '!');
+
+  /* CUT-IN para flip summon */
+  if (typeof playCutIn === 'function') {
+    playCutIn(m, { kind: 'flip', owner: 'player' });
+  }
+
+  triggerTrapHoleOnSummon('player', idx);
+
+  if (gameState.player.monsters[idx] === m) {
+    triggerFlipEffect('player', idx);
+  }
+
   renderAll();
 }
 
 function nextPhase() {
   if (gameState.winner || gameState.discardMode) return;
   cancelSelection();
+
+  const nextIdx = gameState.phaseIndex + 1;
+
+  /* ============================================================
+     REGRA 1999: jogador inicial NÃO pode entrar em Battle Phase
+     no primeiro turno. Pula direto para endTurn.
+     ============================================================ */
+  if (gameState.turn === 1 && gameState.turnOwner === 'player'
+      && nextIdx === PHASES.indexOf('BATTLE')) {
+    logMsg('Turno 1: sem Battle Phase. Encerrando turno.');
+    endTurn();
+    return;
+  }
+
   gameState.phaseIndex++;
   if (gameState.phaseIndex >= PHASES.length) {
     endTurn();
@@ -649,7 +854,11 @@ function endTurn() {
   completeTurnSwitch();
 }
 
+/* ============================================================
+   BLOCO 4.6 — completeTurnSwitch() com killCutIn
+   ============================================================ */
 function completeTurnSwitch() {
+  if (typeof killCutIn === 'function') killCutIn();
   gameState.turnOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
   if (gameState.turnOwner === 'player') gameState.turn++;
   gameState.phaseIndex = 0;
@@ -691,14 +900,23 @@ function openModal(title, desc, buttons, previewCard = null) {
     titleEl.style.display = 'none';
     previewEl.style.display = 'flex';
     previewEl.className = 'card-preview-frame ' + getCardTypeClass(previewCard);
-    const stars = previewCard.type === 'monster' ? '★'.repeat(Math.min(previewCard.level, 12)) : (previewCard.type === 'spell' ? '[MAGIA]' : '[ARMADILHA]');
-    const footer = previewCard.type === 'monster' ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def : (previewCard.attr || 'EFEITO');
-    previewEl.innerHTML =
-      '<div class="preview-header"><span>' + previewCard.name + '</span><span>' + (previewCard.attr || '') + '</span></div>' +
-      '<div class="preview-stars">' + stars + '</div>' +
-      '<div class="preview-art">' + (previewCard.icon || '𓂀') + '</div>' +
-      '<div class="preview-lore">' + previewCard.desc + '</div>' +
-      '<div class="preview-footer">' + footer + '</div>';
+
+    if (typeof getPreviewCardHTML === 'function') {
+      previewEl.innerHTML = getPreviewCardHTML(previewCard);
+    } else {
+      const stars = previewCard.type === 'monster'
+        ? '★'.repeat(Math.min(previewCard.level, 12))
+        : (previewCard.type === 'spell' ? '[MAGIA]' : '[ARMADILHA]');
+      const footer = previewCard.type === 'monster'
+        ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def
+        : (previewCard.attr || 'EFEITO');
+      previewEl.innerHTML =
+        '<div class="preview-header"><span>' + previewCard.name + '</span><span>' + (previewCard.attr || '') + '</span></div>' +
+        '<div class="preview-stars">' + stars + '</div>' +
+        '<div class="preview-art">' + (previewCard.icon || '𓂀') + '</div>' +
+        '<div class="preview-lore">' + previewCard.desc + '</div>' +
+        '<div class="preview-footer">' + footer + '</div>';
+    }
   } else {
     titleEl.style.display = 'block';
     titleEl.textContent = title;
@@ -707,6 +925,7 @@ function openModal(title, desc, buttons, previewCard = null) {
 
   descEl.style.display = desc ? 'block' : 'none';
   descEl.textContent = desc;
+
   const box = document.getElementById('modal-buttons');
   box.innerHTML = '';
   buttons.forEach(b => {
@@ -715,6 +934,7 @@ function openModal(title, desc, buttons, previewCard = null) {
     btn.onclick = b.action;
     box.appendChild(btn);
   });
+
   document.getElementById('modal-overlay').style.display = 'flex';
 }
 
@@ -787,6 +1007,10 @@ function renderAll() {
     fa.style.display = 'none';
   }
   document.getElementById('next-phase-btn').disabled = isAITurn() || Boolean(gameState.winner) || gameState.discardMode;
+
+  if (typeof vfxPhaseBanner === 'function') {
+    vfxPhaseBanner(PHASES[gameState.phaseIndex], gameState.phaseIndex);
+  }
 }
 
 function renderST(elId, slots) {
@@ -804,9 +1028,11 @@ function renderMonsters(elId, side, owner) {
   const el = document.getElementById(elId);
   el.innerHTML = '';
   const oppOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
+
   side.monsters.forEach((m, i) => {
     const div = document.createElement('div');
     div.className = 'slot';
+
     if (m) {
       const sub = m.subType === 'fusion' ? 'card-fusion' : (m.subType === 'effect' ? 'card-effect' : 'card-normal');
       div.classList.add('occupied', sub, m.faceDown ? 'face-down' : (m.pos === 'ATK' ? 'atk-pos' : 'def-pos'));
@@ -814,39 +1040,61 @@ function renderMonsters(elId, side, owner) {
       if (owner === 'player' && gameState.selectedFieldSlot === i) div.classList.add('selected');
       if (owner === 'player' && gameState.tributeSelected.includes(i)) div.classList.add('tribute-selected');
       if (gameState.attackTargetMode && owner === oppOwner) div.classList.add('targetable');
-      if (m.faceDown) {
-        div.innerHTML =
-          '<div class="monster-name">𓂀</div>' +
-          '<div class="monster-pos">' + m.pos + '</div>';
+
+      if (typeof getSlotCardHTML === 'function') {
+        if (m.faceDown) {
+          div.innerHTML = getSlotCardHTML(m, 0, 0, m.pos, true);
+        } else {
+          const st = getEffectiveStats(m, owner);
+          div.innerHTML = getSlotCardHTML(m, st.atk, st.def, m.pos, false);
+        }
       } else {
-        const st = getEffectiveStats(m);
-        div.innerHTML =
-          '<div class="monster-name">' + m.name + '</div>' +
-          '<div class="monster-pos">' + m.pos + '</div>' +
-          '<div class="monster-stats">' + st.atk + '/' + st.def + '</div>';
+        if (m.faceDown) {
+          div.innerHTML =
+            '<div class="monster-name">𓂀</div>' +
+            '<div class="monster-pos">' + m.pos + '</div>';
+        } else {
+          const st = getEffectiveStats(m, owner);
+          div.innerHTML =
+            '<div class="monster-name">' + m.name + '</div>' +
+            '<div class="monster-pos">' + m.pos + '</div>' +
+            '<div class="monster-stats">' + st.atk + '/' + st.def + '</div>';
+        }
       }
     }
+
     div.onclick = () => onMonsterSlotClick(owner, i);
     el.appendChild(div);
   });
+
+  if (typeof vfxAnimateNewCards === 'function') vfxAnimateNewCards(elId, side);
 }
 
 function renderHand() {
   const el = document.getElementById('player-hand');
   document.getElementById('hand-count').textContent = gameState.player.hand.length;
   el.innerHTML = '';
+
   gameState.player.hand.forEach((card, idx) => {
     const div = document.createElement('div');
     div.className = 'hand-card ' + getCardTypeClass(card);
-    const badge = card.type === 'monster' ? '★' + card.level : (card.subType === 'fusion_spell' ? 'FUSÃO' : card.type.toUpperCase());
-    const stats = card.type === 'monster' ? (card.atk + '/' + card.def) : 'EFEITO';
-    div.innerHTML =
-      '<div class="card-name">' + card.name + '</div>' +
-      '<div class="card-level">' + badge + '</div>' +
-      '<div class="card-stats">' + stats + '</div>';
+
+    if (typeof getHandCardHTML === 'function') {
+      div.innerHTML = getHandCardHTML(card);
+    } else {
+      const badge = card.type === 'monster'
+        ? '★' + card.level
+        : (card.subType === 'fusion_spell' ? 'FUSÃO' : card.type.toUpperCase());
+      const stats = card.type === 'monster'
+        ? (card.atk + '/' + card.def)
+        : 'EFEITO';
+      div.innerHTML =
+        '<div class="card-name">' + card.name + '</div>' +
+        '<div class="card-level">' + badge + '</div>' +
+        '<div class="card-stats">' + stats + '</div>';
+    }
+
     div.onclick = () => onHandCardClick(idx);
     el.appendChild(div);
   });
 }
-
-window.addEventListener('DOMContentLoaded', initGame);
