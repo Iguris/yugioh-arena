@@ -1,7 +1,10 @@
 const PHASES = ['DRAW', 'MAIN 1', 'BATTLE', 'MAIN 2', 'END'];
+const PHASE_SHORT = { DRAW: 'DRW', 'MAIN 1': 'M1', BATTLE: 'BTL', 'MAIN 2': 'M2', END: 'END' };
+const STATS_STORAGE_KEY = 'ygo1999_duel_stats';
 
 let gameState = {
   mode: 'PVE',
+  aiDifficulty: 'hard',
   playerDeckKey: 'YUGI',
   oppDeckKey: 'KAIBA',
   speed: 1000,
@@ -21,14 +24,63 @@ let gameState = {
   aiTimer: null,
   inDamageStep: false,
   displayedLP: { player: 4000, opp: 4000 },
-  player: { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
-  opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
+  player: { lp: 4000, deck: [], extraDeck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
+  opp:    { lp: 4000, deck: [], extraDeck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
 };
 
-/* Timers e controle de LP lógico para evitar VFX duplicado */
 const _lpAnimTimers = { player: null, opp: null };
 const _lastTargetLP = { player: 4000, opp: 4000 };
 
+/* ============================================================
+   ESTATÍSTICAS DE CAMPANHA (localStorage)
+   ============================================================ */
+function loadDuelStats() {
+  try {
+    const raw = localStorage.getItem(STATS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        wins: Number(parsed.wins) || 0,
+        losses: Number(parsed.losses) || 0,
+        vsWins: parsed.vsWins || {}
+      };
+    }
+  } catch (e) {}
+  return { wins: 0, losses: 0, vsWins: {} };
+}
+
+function recordDuelResult(won) {
+  if (gameState.mode !== 'PVE') return;
+  const stats = loadDuelStats();
+  if (won) {
+    stats.wins++;
+    const oppKey = gameState.oppDeckKey;
+    stats.vsWins[oppKey] = (stats.vsWins[oppKey] || 0) + 1;
+  } else {
+    stats.losses++;
+  }
+  try {
+    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+  } catch (e) {}
+  renderMenuStats();
+}
+
+function renderMenuStats() {
+  const stats = loadDuelStats();
+  const pill = document.getElementById('menu-stats-pill');
+  if (pill) {
+    pill.textContent = `🏆 ${stats.wins} VITÓRIA${stats.wins === 1 ? '' : 'S'} • 💀 ${stats.losses} DERROTA${stats.losses === 1 ? '' : 'S'}`;
+  }
+  document.querySelectorAll('[data-win-badge]').forEach(el => {
+    const key = el.dataset.winBadge;
+    const count = stats.vsWins[key] || 0;
+    el.textContent = count > 0 ? '★'.repeat(Math.min(count, 3)) + (count > 3 ? '+' : '') : '';
+  });
+}
+
+/* ============================================================
+   CONTROLES DE MENU & ATALHOS DE TECLADO
+   ============================================================ */
 function getSideLabel(owner) {
   if (gameState.mode === 'AIVAI') {
     const pName = (CHARACTER_PROFILES[gameState.playerDeckKey]?.title || 'IA 1').split(' ')[1] || 'IA 1';
@@ -55,6 +107,13 @@ function selectMenuMode(mode) {
   document.getElementById('menu-mode-aivai').classList.toggle('active', mode === 'AIVAI');
 }
 
+function selectMenuDifficulty(diff) {
+  if (typeof playSound === 'function') playSound('draw');
+  gameState.aiDifficulty = diff;
+  document.getElementById('menu-diff-normal').classList.toggle('active', diff === 'normal');
+  document.getElementById('menu-diff-hard').classList.toggle('active', diff === 'hard');
+}
+
 function startDuelFromMenu() {
   if (typeof playSound === 'function') playSound('summon');
   if (typeof startEgyptianBGM === 'function') startEgyptianBGM();
@@ -70,9 +129,34 @@ function returnToMenu() {
   if (typeof _resetVFXState === 'function') _resetVFXState();
   if (typeof stopEgyptianBGM === 'function') stopEgyptianBGM();
   closeModal();
+  renderMenuStats();
   document.getElementById('main-menu').style.display = 'flex';
 }
 
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('modal-overlay');
+    if (modal && modal.style.display !== 'none' && !gameState.discardMode) {
+      closeModal();
+      return;
+    }
+    if (gameState.selectedFieldSlot !== null || gameState.tributeRequired > 0) {
+      cancelSelection();
+    }
+  } else if ((e.key === ' ' || e.key === 'Enter') && typeof isCutInBusy === 'function' && isCutInBusy()) {
+    const modal = document.getElementById('modal-overlay');
+    if (!modal || modal.style.display === 'none') {
+      e.preventDefault();
+      if (typeof skipCurrentCutIn === 'function') skipCurrentCutIn();
+    }
+  }
+});
+
+document.addEventListener('DOMContentLoaded', renderMenuStats);
+
+/* ============================================================
+   LOG, SHAKE & ANIMAÇÃO DE LP
+   ============================================================ */
 function logMsg(text) {
   const el = document.getElementById('battle-log');
   if (!el) return;
@@ -187,8 +271,8 @@ function initGame() {
     aiTimer: null,
     inDamageStep: false,
     displayedLP: { player: 4000, opp: 4000 },
-    player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
-    opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
+    player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), extraDeck: createExtraDeck(), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] },
+    opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), extraDeck: createExtraDeck(), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [] }
   };
 
   document.getElementById('battle-log').innerHTML = '';
@@ -216,16 +300,47 @@ function initGame() {
   if (gameState.mode === 'AIVAI' && !gameState.winner) scheduleAI();
 }
 
+/* ============================================================
+   INSPEÇÃO VISUAL DE ZONAS & GUIA DE FUSÕES
+   ============================================================ */
 function inspectZone(owner, zoneType) {
   const label = getSideLabel(owner);
   if (zoneType === 'gy') {
     const list = gameState[owner].gy;
-    const text = list.length ? list.map(c => '• ' + c.name).join('\n') : 'Nenhuma carta no Cemitério.';
-    openModal('Cemitério (' + label + ')', text, [{ label: 'Fechar', action: closeModal }]);
+    if (!list.length) {
+      openModal('Cemitério (' + label + ')', 'Nenhuma carta no Cemitério.', [{ label: 'Fechar', action: closeModal }]);
+      return;
+    }
+    openCardsGridModal('Cemitério (' + label + ')', list);
   } else if (zoneType === 'extra') {
-    const text = FUSION_MONSTERS.map(f => '• ' + f.name + ' (ATK ' + f.atk + ' / DEF ' + f.def + ')').join('\n');
-    openModal('Extra Deck 1999 (' + label + ')', text, [{ label: 'Fechar', action: closeModal }]);
+    const list = gameState[owner].extraDeck;
+    if (!list.length) {
+      openModal('Extra Deck (' + label + ')', 'Extra Deck vazio.', [{ label: 'Fechar', action: closeModal }]);
+      return;
+    }
+    openCardsGridModal('Extra Deck 1999 (' + label + ')', list);
   }
+}
+
+function openCardsGridModal(title, cardsList) {
+  openModal(title, 'Toque em uma carta para inspecionar:', [{ label: 'Fechar', action: closeModal }], null, cardsList);
+}
+
+function openFusionGuideModal() {
+  const list = FUSION_RECIPES.map(r => {
+    const res = FUSION_MONSTERS.find(f => f.id === r.result);
+    return {
+      ...res,
+      desc: `Materiais: ${r.materials[0]} + ${r.materials[1]}`
+    };
+  });
+  openModal(
+    'Guia de Fusões 1999',
+    'Ative Polimerização com 2 materiais (mão ou campo):',
+    [{ label: 'Fechar', action: closeModal }],
+    null,
+    list
+  );
 }
 
 function inspectSelectedMonster() {
@@ -235,6 +350,9 @@ function inspectSelectedMonster() {
   if (m) openModal(m.name, '', [{ label: 'Fechar', action: closeModal }], m);
 }
 
+/* ============================================================
+   COMPRA, ESTATÍSTICAS & DICIONÁRIO DE EFEITOS
+   ============================================================ */
 function drawCard(owner, announce = true) {
   const side = gameState[owner];
   if (side.deck.length === 0) {
@@ -274,19 +392,19 @@ function getEffectiveStats(monster, ownerKey) {
   if (ownerKey && gameState[ownerKey]) {
     const side = gameState[ownerKey];
 
-    if (monster.name === 'Irmãs de Lady Harpia') {
+    if (monster.effect === 'harpie_sisters' || monster.name === 'Irmãs de Lady Harpia') {
       const harpieCount = side.monsters.filter(m => m && m.name === 'Lady Harpia').length;
       if (harpieCount > 0) { atk += 500 * harpieCount; def += 500 * harpieCount; }
     }
 
-    if (monster.name === 'Dragão de Estimação da Harpia') {
+    if (monster.effect === 'harpie_pet' || monster.name === 'Dragão de Estimação da Harpia') {
       const harpieCount = side.monsters.filter(m => m && m.name === 'Lady Harpia').length;
       atk += 300 * harpieCount;
       def += 300 * harpieCount;
     }
 
     if (monster.name && monster.name !== 'Senhor dos Dragões' && monster.name.toLowerCase().includes('dragão')) {
-      const lordCount = side.monsters.filter(m => m && m.name === 'Senhor dos Dragões').length;
+      const lordCount = side.monsters.filter(m => m && (m.effect === 'lord_of_d' || m.name === 'Senhor dos Dragões')).length;
       if (lordCount > 0) { atk += 300 * lordCount; def += 300 * lordCount; }
     }
   }
@@ -359,7 +477,7 @@ function onHandCardClick(index) {
     openModal(card.name, '', btns, card);
   } else if (card.type === 'spell') {
     const btns = [
-      { label: 'Ativar Magia', action: () => { closeModal(); activateSpell('player', index); } }
+      { label: 'Ativar Magia', action: () => { closeModal(); activateSpellCard('player', 'hand', index); } }
     ];
     if (card.subType !== 'field') {
       btns.push({ label: 'Baixar no Campo', action: () => { closeModal(); setSpellOrTrap('player', index); } });
@@ -423,7 +541,6 @@ function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
   if (slot === -1) return;
 
   side.hand.splice(handIndex, 1);
-  // canChangePos: true impede alterar posição ou dar Flip Summon no mesmo turno da entrada
   side.monsters[slot] = { ...card, pos, faceDown, hasAttacked: false, canChangePos: true };
 
   if (owner === gameState.turnOwner) gameState.normalSummonUsed = true;
@@ -493,21 +610,18 @@ function triggerTrapHoleOnSummon(summonOwner, slotIdx) {
   }, 220);
 }
 
-function triggerFlipEffect(owner, slotIdx, monsterRef = null) {
-  const m = gameState[owner].monsters[slotIdx] || monsterRef;
-  if (!m) return;
-
-  const oppOwner = owner === 'player' ? 'opp' : 'player';
-  const oppSide = gameState[oppOwner];
-
-  if (m.name === 'Inseto Devorador de Homens' && gameState[owner].monsters[slotIdx] === m) {
-    m.flipBonus = (m.flipBonus || 0) + 500;
-    logMsg('Efeito FLIP: ' + m.name + ' ganhou +500 ATK/DEF!');
-    if (typeof vfxCinematicPosition === 'function') vfxCinematicPosition(owner, slotIdx, 'ATK');
-    if (typeof playSound === 'function') playSound('summon');
-  }
-
-  if (m.name === 'Mago do Tempo') {
+const FLIP_HANDLERS = {
+  man_eater_bug(owner, slotIdx, m) {
+    if (gameState[owner].monsters[slotIdx] === m) {
+      m.flipBonus = (m.flipBonus || 0) + 500;
+      logMsg('Efeito FLIP: ' + m.name + ' ganhou +500 ATK/DEF!');
+      if (typeof vfxCinematicPosition === 'function') vfxCinematicPosition(owner, slotIdx, 'ATK');
+      if (typeof playSound === 'function') playSound('summon');
+    }
+  },
+  time_wizard(owner, slotIdx, m) {
+    const oppOwner = owner === 'player' ? 'opp' : 'player';
+    const oppSide = gameState[oppOwner];
     const oppMonsters = oppSide.monsters
       .map((mon, i) => mon ? i : -1)
       .filter(i => i !== -1);
@@ -523,6 +637,19 @@ function triggerFlipEffect(owner, slotIdx, monsterRef = null) {
         playSound('destroy');
       }
     }
+  }
+};
+
+function triggerFlipEffect(owner, slotIdx, monsterRef = null) {
+  const m = gameState[owner].monsters[slotIdx] || monsterRef;
+  if (!m) return;
+  let key = m.effect;
+  if (!key) {
+    if (m.name === 'Inseto Devorador de Homens') key = 'man_eater_bug';
+    else if (m.name === 'Mago do Tempo') key = 'time_wizard';
+  }
+  if (key && FLIP_HANDLERS[key]) {
+    FLIP_HANDLERS[key](owner, slotIdx, m);
   }
 }
 
@@ -545,112 +672,114 @@ function setSpellOrTrap(owner, handIndex) {
   cancelSelection();
 }
 
-function activateSpell(owner, handIndex, sourceStSlot = null) {
+/* ============================================================
+   MAGIAS & FUSÕES (SUPORTE MÃO OU S/T + ESCOLHA DE FUSÃO)
+   ============================================================ */
+function getValidFusions(owner, excludeHandIdx = -1) {
   const side = gameState[owner];
-  const oppOwner = owner === 'player' ? 'opp' : 'player';
-  const oppSide = gameState[oppOwner];
-  const card = side.hand[handIndex];
-  if (!card) return;
+  const fieldPool = side.monsters
+    .map((m, i) => m ? { src: 'field', idx: i, name: m.name } : null)
+    .filter(Boolean);
+  const handPool = side.hand
+    .map((c, i) => (i !== excludeHandIdx && c.type === 'monster') ? { src: 'hand', idx: i, name: c.name } : null)
+    .filter(Boolean);
 
-  if (card.effect === 'fusion_summon') {
-    const fieldPool = side.monsters
-      .map((m, i) => m ? { src: 'field', idx: i, name: m.name } : null)
-      .filter(Boolean);
-    const handPool = side.hand
-      .map((c, i) => (i !== handIndex && c.type === 'monster') ? { src: 'hand', idx: i, name: c.name } : null)
-      .filter(Boolean);
+  const hasEmptySlot = side.monsters.some(m => m === null);
+  const all = typeof findAllFusionCombos === 'function'
+    ? findAllFusionCombos([...fieldPool, ...handPool])
+    : (findFusionCombo([...fieldPool, ...handPool]) ? [findFusionCombo([...fieldPool, ...handPool])] : []);
 
-    const combo = findFusionCombo([...fieldPool, ...handPool]);
-    if (!combo) {
-      logMsg('Polimerização: nenhum par de materiais válido encontrado!');
-      cancelSelection();
-      return;
-    }
+  return all.filter(combo => {
+    const inExtra = side.extraDeck.some(f => f.id === combo.result.id);
+    if (!inExtra) return false;
+    const usesField = combo.materials.some(m => m.src === 'field');
+    return usesField || hasEmptySlot;
+  });
+}
 
-    const fieldMaterialsCount = combo.materials.filter(m => m.src === 'field').length;
-    const hasEmptySlot = side.monsters.some(m => m === null);
-    if (fieldMaterialsCount === 0 && !hasEmptySlot) {
-      logMsg('Polimerização: sem espaço no campo para a Fusão!');
-      cancelSelection();
-      return;
-    }
+function executeFusionSummon(owner, sourceType, sourceIdx, combo) {
+  const side = gameState[owner];
+  let polyCard = null;
 
-    const materialSources = combo.materials.map(m => ({ src: m.src, idx: m.idx }));
-
-    const handRemovals = [handIndex];
-    combo.materials.filter(m => m.src === 'hand').forEach(m => handRemovals.push(m.idx));
-    handRemovals.sort((a, b) => b - a);
-    handRemovals.forEach(idx => {
-      const removed = side.hand.splice(idx, 1)[0];
-      if (removed) side.gy.push(removed);
-    });
-
-    combo.materials.filter(m => m.src === 'field').forEach(m => {
-      side.gy.push(side.monsters[m.idx]);
-      side.monsters[m.idx] = null;
-    });
-
-    const empty = side.monsters.findIndex(m => m === null);
-    if (empty === -1) { logMsg('Sem espaço!'); return; }
-
-    side.monsters[empty] = {
-      ...combo.result,
-      uid: combo.result.id + '_' + Date.now(),
-      pos: 'ATK',
-      faceDown: false,
-      hasAttacked: false,
-      canChangePos: true
-    };
-
-    logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + combo.result.name + '!');
-
-    if (typeof playCutIn === 'function') {
-      playCutIn(card, { kind: 'spell', owner: owner });
-      playCutIn(combo.result, { kind: 'fusion', owner: owner });
-    }
-    if (typeof vfxCinematicFusion === 'function') {
-      vfxCinematicFusion(owner, empty, materialSources);
-    } else if (typeof playSound === 'function') {
-      playSound('fusion');
-    }
-
-    cancelSelection();
-    return;
+  const handRemovals = [];
+  if (sourceType === 'hand') {
+    polyCard = side.hand[sourceIdx];
+    handRemovals.push(sourceIdx);
+  } else if (sourceType === 'st') {
+    polyCard = side.st[sourceIdx];
+    side.st[sourceIdx] = null;
+    if (polyCard) side.gy.push(polyCard);
   }
 
-  side.hand.splice(handIndex, 1);
-  logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
+  const materialSources = combo.materials.map(m => ({ src: m.src, idx: m.idx }));
+
+  combo.materials.filter(m => m.src === 'hand').forEach(m => handRemovals.push(m.idx));
+  handRemovals.sort((a, b) => b - a);
+  handRemovals.forEach(idx => {
+    const removed = side.hand.splice(idx, 1)[0];
+    if (removed) side.gy.push(removed);
+  });
+
+  combo.materials.filter(m => m.src === 'field').forEach(m => {
+    side.gy.push(side.monsters[m.idx]);
+    side.monsters[m.idx] = null;
+  });
+
+  const empty = side.monsters.findIndex(m => m === null);
+  if (empty === -1) { logMsg('Sem espaço!'); return; }
+
+  const exIdx = side.extraDeck.findIndex(f => f.id === combo.result.id);
+  const fusionCard = exIdx !== -1
+    ? side.extraDeck.splice(exIdx, 1)[0]
+    : { ...combo.result, uid: combo.result.id + '_' + Date.now() };
+
+  side.monsters[empty] = {
+    ...fusionCard,
+    pos: 'ATK',
+    faceDown: false,
+    hasAttacked: false,
+    canChangePos: true
+  };
+
+  logMsg('FUSÃO! ' + getSideLabel(owner) + ' invocou ' + fusionCard.name + '!');
 
   if (typeof playCutIn === 'function') {
-    playCutIn(card, { kind: 'spell', owner: owner });
+    if (polyCard) playCutIn(polyCard, { kind: 'spell', owner: owner });
+    playCutIn(fusionCard, { kind: 'fusion', owner: owner });
+  }
+  if (typeof vfxCinematicFusion === 'function') {
+    vfxCinematicFusion(owner, empty, materialSources);
+  } else if (typeof playSound === 'function') {
+    playSound('fusion');
   }
 
-  const spellTargets = [];
+  cancelSelection();
+}
 
-  if (card.effect === 'destroy_all') {
-    [
-      { s: side, o: owner },
-      { s: oppSide, o: oppOwner }
-    ].forEach(({ s, o }) => {
+const SPELL_HANDLERS = {
+  destroy_all(owner, oppOwner, side, oppSide, card, targets) {
+    [{ s: side, o: owner }, { s: oppSide, o: oppOwner }].forEach(({ s, o }) => {
       s.monsters.forEach((m, i) => {
         if (m) {
-          spellTargets.push({ owner: o, slot: i });
+          targets.push({ owner: o, slot: i });
           s.gy.push(m);
           s.monsters[i] = null;
         }
       });
     });
     side.gy.push(card);
-  } else if (card.effect === 'destroy_opp_monsters') {
+  },
+  destroy_opp_monsters(owner, oppOwner, side, oppSide, card, targets) {
     oppSide.monsters.forEach((m, i) => {
       if (m) {
-        spellTargets.push({ owner: oppOwner, slot: i });
+        targets.push({ owner: oppOwner, slot: i });
         oppSide.gy.push(m);
         oppSide.monsters[i] = null;
       }
     });
     side.gy.push(card);
-  } else if (card.effect === 'destroy_lowest') {
+  },
+  destroy_lowest(owner, oppOwner, side, oppSide, card, targets) {
     let lowIdx = -1;
     let lowAtk = Infinity;
     oppSide.monsters.forEach((m, i) => {
@@ -661,19 +790,69 @@ function activateSpell(owner, handIndex, sourceStSlot = null) {
     });
     if (lowIdx !== -1) {
       const t = oppSide.monsters[lowIdx];
-      spellTargets.push({ owner: oppOwner, slot: lowIdx });
+      targets.push({ owner: oppOwner, slot: lowIdx });
       oppSide.gy.push(t);
       oppSide.monsters[lowIdx] = null;
       logMsg('Fissura destruiu ' + t.name + '!');
     }
     side.gy.push(card);
-  } else if (card.effect === 'draw_2') {
+  },
+  draw_2(owner, oppOwner, side, oppSide, card) {
     drawCard(owner);
     drawCard(owner);
     side.gy.push(card);
-  } else if (card.effect === 'heal_1000') {
+  },
+  heal_1000(owner, oppOwner, side, oppSide, card) {
     side.lp += 1000;
     side.gy.push(card);
+  }
+};
+
+function activateSpellCard(owner, sourceType, sourceIdx) {
+  const side = gameState[owner];
+  const oppOwner = owner === 'player' ? 'opp' : 'player';
+  const oppSide = gameState[oppOwner];
+  const card = sourceType === 'hand' ? side.hand[sourceIdx] : side.st[sourceIdx];
+  if (!card) return false;
+
+  if (card.effect === 'fusion_summon') {
+    const validCombos = getValidFusions(owner, sourceType === 'hand' ? sourceIdx : -1);
+    if (validCombos.length === 0) {
+      logMsg('Polimerização: nenhum par de materiais válido (ou sem espaço/Extra Deck)!');
+      cancelSelection();
+      return false;
+    }
+
+    if (validCombos.length === 1 || owner === 'opp' || isAITurn()) {
+      executeFusionSummon(owner, sourceType, sourceIdx, validCombos[0]);
+      return true;
+    }
+
+    const btns = validCombos.map(combo => ({
+      label: `${combo.result.icon} ${combo.result.name} (${combo.materials[0].name} + ${combo.materials[1].name})`,
+      action: () => {
+        closeModal();
+        executeFusionSummon(owner, sourceType, sourceIdx, combo);
+      }
+    }));
+    btns.push({ label: 'Cancelar', action: closeModal });
+    openModal('Escolher Fusão', 'Selecione qual Monstro de Fusão invocar:', btns, card);
+    return true;
+  }
+
+  if (sourceType === 'hand') side.hand.splice(sourceIdx, 1);
+  else side.st[sourceIdx] = null;
+
+  logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
+
+  if (typeof playCutIn === 'function') {
+    playCutIn(card, { kind: 'spell', owner: owner });
+  }
+
+  const spellTargets = [];
+
+  if (SPELL_HANDLERS[card.effect]) {
+    SPELL_HANDLERS[card.effect](owner, oppOwner, side, oppSide, card, spellTargets);
   } else if (card.subType === 'field') {
     if (gameState.fieldSpell) {
       gameState[gameState.fieldSpell.owner].gy.push(gameState.fieldSpell.card);
@@ -681,8 +860,9 @@ function activateSpell(owner, handIndex, sourceStSlot = null) {
     gameState.fieldSpell = { card, owner };
   }
 
+  const stVfxSlot = sourceType === 'st' ? sourceIdx : null;
   if (typeof vfxCinematicSpell === 'function') {
-    vfxCinematicSpell(owner, sourceStSlot, card.effect, spellTargets);
+    vfxCinematicSpell(owner, stVfxSlot, card.effect, spellTargets);
   } else if (typeof playSound === 'function') {
     playSound('spell');
   }
@@ -699,6 +879,15 @@ function activateSpell(owner, handIndex, sourceStSlot = null) {
 
   cancelSelection();
   checkLPWin();
+  return true;
+}
+
+function activateSpell(owner, handIndex) {
+  return activateSpellCard(owner, 'hand', handIndex);
+}
+
+function activateSetSpell(owner, stIdx) {
+  return activateSpellCard(owner, 'st', stIdx);
 }
 
 function onSTSlotClick(owner, slotIdx) {
@@ -733,19 +922,62 @@ function onSTSlotClick(owner, slotIdx) {
   }
 }
 
-function activateSetSpell(owner, stIdx) {
-  const side = gameState[owner];
-  const card = side.st[stIdx];
-  if (!card || card.type !== 'spell') return;
+/* ============================================================
+   COMBATE, CLIQUE NO CAMPO & PRÉVIA DE DANO
+   ============================================================ */
+function getAttackPreviewInfo(atkOwner, atkSlot, defOwner, defSlot) {
+  const attacker = gameState[atkOwner].monsters[atkSlot];
+  if (!attacker) return { label: '', outcome: 'neutral' };
+  const atkSt = getEffectiveStats(attacker, atkOwner);
 
-  side.st[stIdx] = null;
-  side.hand.unshift(card);
-  activateSpell(owner, 0, stIdx);
+  if (defSlot === null) {
+    return { label: 'Direto -' + atkSt.atk + ' LP', outcome: 'win' };
+  }
 
-  if (side.hand[0] === card) {
-    side.hand.shift();
-    side.st[stIdx] = card;
-    renderAll();
+  const defender = gameState[defOwner].monsters[defSlot];
+  if (!defender || defender.faceDown) {
+    return { label: 'ATK ' + atkSt.atk + ' ⚔ ?', outcome: 'neutral' };
+  }
+
+  const defSt = getEffectiveStats(defender, defOwner);
+  if (defender.pos === 'ATK') {
+    const diff = atkSt.atk - defSt.atk;
+    if (diff > 0) return { label: `${atkSt.atk} ⚔ ${defSt.atk} (+${diff})`, outcome: 'win' };
+    if (diff < 0) return { label: `${atkSt.atk} ⚔ ${defSt.atk} (${diff} LP)`, outcome: 'lose' };
+    return { label: `${atkSt.atk} ⚔ ${defSt.atk} (EMPATE)`, outcome: 'tie' };
+  } else {
+    const diff = atkSt.atk - defSt.def;
+    if (diff > 0) return { label: `${atkSt.atk} ⚔ DEF ${defSt.def} (DESTRÓI)`, outcome: 'win' };
+    if (diff < 0) return { label: `${atkSt.atk} ⚔ DEF ${defSt.def} (${diff} LP)`, outcome: 'lose' };
+    return { label: `${atkSt.atk} ⚔ DEF ${defSt.def} (EMPATE)`, outcome: 'tie' };
+  }
+}
+
+function canPlayerDirectAttack() {
+  const phase = PHASES[gameState.phaseIndex];
+  const selM = gameState.selectedFieldSlot !== null
+    ? gameState.player.monsters[gameState.selectedFieldSlot]
+    : null;
+  const oppHasM = gameState.opp.monsters.some(Boolean);
+  return phase === 'BATTLE' && selM && !selM.faceDown && selM.pos === 'ATK' && !selM.hasAttacked && !oppHasM && !isAITurn();
+}
+
+function onOppBarClick() {
+  if (canPlayerDirectAttack()) {
+    executeDirectAttack();
+  }
+}
+
+function onOppBarEnter() {
+  if (canPlayerDirectAttack() && typeof vfxPreviewAttack === 'function') {
+    const info = getAttackPreviewInfo('player', gameState.selectedFieldSlot, 'opp', null);
+    vfxPreviewAttack('player', gameState.selectedFieldSlot, 'opp', null, info.label, info.outcome);
+  }
+}
+
+function onOppBarLeave() {
+  if (canPlayerDirectAttack() && typeof vfxClearAttackPreview === 'function') {
+    vfxClearAttackPreview();
   }
 }
 
@@ -779,13 +1011,14 @@ function onMonsterSlotClick(owner, slotIdx) {
 
     if (gameState.attackTargetMode && typeof vfxPreviewAttack === 'function') {
       const oppHasM = gameState.opp.monsters.some(Boolean);
-      const st = getEffectiveStats(m, 'player');
       if (!oppHasM) {
-        vfxPreviewAttack('player', slotIdx, 'opp', null, 'Direto -' + st.atk + ' LP');
+        const info = getAttackPreviewInfo('player', slotIdx, 'opp', null);
+        vfxPreviewAttack('player', slotIdx, 'opp', null, info.label, info.outcome);
       } else {
         const firstTarget = gameState.opp.monsters.findIndex(Boolean);
         if (firstTarget !== -1) {
-          vfxPreviewAttack('player', slotIdx, 'opp', firstTarget, 'ATK ' + st.atk);
+          const info = getAttackPreviewInfo('player', slotIdx, 'opp', firstTarget);
+          vfxPreviewAttack('player', slotIdx, 'opp', firstTarget, info.label, info.outcome);
         }
       }
     }
@@ -859,27 +1092,14 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
   attacker.canChangePos = true;
   const defSideOwner = atkOwner === 'player' ? 'opp' : 'player';
   const atkStats = getEffectiveStats(attacker, atkOwner);
-
-  let arrowText = '';
-  if (defSlot === null) {
-    arrowText = 'Direto -' + atkStats.atk + ' LP';
-  } else {
-    const defMon = gameState[defSideOwner].monsters[defSlot];
-    if (defMon && !defMon.faceDown) {
-      const defSt = getEffectiveStats(defMon, defSideOwner);
-      const targetVal = defMon.pos === 'ATK' ? defSt.atk : defSt.def;
-      arrowText = atkStats.atk + ' ⚔ ' + targetVal;
-    } else {
-      arrowText = 'ATK ' + atkStats.atk + ' ⚔ ?';
-    }
-  }
+  const preview = getAttackPreviewInfo(atkOwner, atkSlot, defSideOwner, defSlot);
 
   const intercepted = triggerTrapOnAttack(defSideOwner, atkOwner, atkSlot);
 
   if (typeof vfxCinematicAttack === 'function') {
-    vfxCinematicAttack(atkOwner, atkSlot, defSideOwner, defSlot, arrowText, intercepted);
+    vfxCinematicAttack(atkOwner, atkSlot, defSideOwner, defSlot, preview.label, intercepted, preview.outcome);
   } else if (typeof vfxAttackArrow === 'function') {
-    vfxAttackArrow(atkOwner, atkSlot, defSideOwner, defSlot, arrowText);
+    vfxAttackArrow(atkOwner, atkSlot, defSideOwner, defSlot, preview.label, preview.outcome);
   }
 
   if (!intercepted) {
@@ -968,45 +1188,71 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
   checkLPWin();
 }
 
-function changeMonsterPosition() {
-  const idx = gameState.selectedFieldSlot;
+function changeMonsterPosition(owner = 'player', slotIdx = null) {
+  const idx = slotIdx !== null ? slotIdx : gameState.selectedFieldSlot;
   if (idx === null) return;
-  const m = gameState.player.monsters[idx];
+  const m = gameState[owner].monsters[idx];
   if (!m || m.faceDown || m.canChangePos) return;
   m.pos = m.pos === 'ATK' ? 'DEF' : 'ATK';
   m.canChangePos = true;
   if (typeof vfxCinematicPosition === 'function') {
-    vfxCinematicPosition('player', idx, m.pos);
+    vfxCinematicPosition(owner, idx, m.pos);
   } else if (typeof playSound === 'function') {
     playSound('draw');
   }
+  logMsg(getSideLabel(owner) + ' mudou ' + m.name + ' para ' + m.pos + '.');
   renderAll();
 }
 
-function flipSummonMonster() {
-  const idx = gameState.selectedFieldSlot;
+function flipSummonMonster(owner = 'player', slotIdx = null) {
+  const idx = slotIdx !== null ? slotIdx : gameState.selectedFieldSlot;
   if (idx === null) return;
-  const m = gameState.player.monsters[idx];
+  const m = gameState[owner].monsters[idx];
   if (!m || !m.faceDown || m.canChangePos) return;
   m.faceDown = false;
   m.pos = 'ATK';
   m.canChangePos = true;
   if (typeof playSound === 'function') playSound('summon');
-  logMsg('Flip Summon: ' + m.name + '!');
+  logMsg('Flip Summon (' + getSideLabel(owner) + '): ' + m.name + '!');
 
   if (typeof playCutIn === 'function') {
-    playCutIn(m, { kind: 'flip', owner: 'player' });
+    playCutIn(m, { kind: 'flip', owner: owner });
   }
   if (typeof vfxCinematicFlip === 'function') {
-    vfxCinematicFlip('player', idx, m.name);
+    vfxCinematicFlip(owner, idx, m.name);
   }
 
-  triggerTrapHoleOnSummon('player', idx);
+  triggerTrapHoleOnSummon(owner, idx);
 
-  if (gameState.player.monsters[idx] === m) {
-    triggerFlipEffect('player', idx, m);
+  if (gameState[owner].monsters[idx] === m) {
+    triggerFlipEffect(owner, idx, m);
   }
 
+  renderAll();
+}
+
+/* ============================================================
+   FASES & TURNOS
+   ============================================================ */
+function jumpToPhase(targetPhaseName) {
+  if (gameState.winner || gameState.discardMode || isAITurn()) return;
+  const targetIdx = PHASES.indexOf(targetPhaseName);
+  if (targetIdx <= gameState.phaseIndex) return;
+
+  cancelSelection();
+
+  if (gameState.turn === 1 && gameState.turnOwner === 'player' && targetPhaseName === 'BATTLE') {
+    logMsg('Turno 1: sem Battle Phase. Indo para End Phase.');
+    endTurn();
+    return;
+  }
+
+  if (targetPhaseName === 'END') {
+    endTurn();
+    return;
+  }
+
+  gameState.phaseIndex = targetIdx;
   renderAll();
 }
 
@@ -1092,6 +1338,9 @@ function isAITurn() {
   return gameState.mode === 'AIVAI' || (gameState.mode === 'PVE' && gameState.turnOwner === 'opp');
 }
 
+/* ============================================================
+   MODAIS & RENDERIZAÇÃO
+   ============================================================ */
 function getCardTypeClass(card) {
   if (card.type === 'spell') return 'spell';
   if (card.type === 'trap') return 'trap';
@@ -1100,10 +1349,11 @@ function getCardTypeClass(card) {
   return 'normal';
 }
 
-function openModal(title, desc, buttons, previewCard = null) {
+function openModal(title, desc, buttons, previewCard = null, cardsGridList = null) {
   const titleEl = document.getElementById('modal-title');
   const descEl = document.getElementById('modal-desc');
   const previewEl = document.getElementById('modal-card-preview');
+  const gridEl = document.getElementById('modal-cards-grid');
 
   if (previewCard) {
     titleEl.style.display = 'none';
@@ -1113,23 +1363,34 @@ function openModal(title, desc, buttons, previewCard = null) {
     if (typeof getPreviewCardHTML === 'function') {
       previewEl.innerHTML = getPreviewCardHTML(previewCard);
     } else {
-      const stars = previewCard.type === 'monster'
-        ? '★'.repeat(Math.min(previewCard.level, 12))
-        : (previewCard.type === 'spell' ? '[MAGIA]' : '[ARMADILHA]');
-      const footer = previewCard.type === 'monster'
-        ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def
-        : (previewCard.attr || 'EFEITO');
-      previewEl.innerHTML =
-        '<div class="preview-header"><span>' + previewCard.name + '</span><span>' + (previewCard.attr || '') + '</span></div>' +
-        '<div class="preview-stars">' + stars + '</div>' +
-        '<div class="preview-art">' + (previewCard.icon || '𓂀') + '</div>' +
-        '<div class="preview-lore">' + previewCard.desc + '</div>' +
-        '<div class="preview-footer">' + footer + '</div>';
+      previewEl.textContent = previewCard.name;
     }
   } else {
     titleEl.style.display = 'block';
     titleEl.textContent = title;
     previewEl.style.display = 'none';
+  }
+
+  if (gridEl) {
+    if (Array.isArray(cardsGridList) && cardsGridList.length > 0) {
+      gridEl.style.display = 'flex';
+      gridEl.innerHTML = '';
+      cardsGridList.forEach(c => {
+        const item = document.createElement('div');
+        item.className = 'mini-card-item ' + getCardTypeClass(c);
+        item.innerHTML = typeof getMiniCardHTML === 'function' ? getMiniCardHTML(c) : c.name;
+        item.onclick = () => {
+          openModal(c.name, '', [
+            { label: '⬅ Voltar', action: () => openModal(title, desc, buttons, null, cardsGridList) },
+            { label: 'Fechar', action: closeModal }
+          ], c);
+        };
+        gridEl.appendChild(item);
+      });
+    } else {
+      gridEl.style.display = 'none';
+      gridEl.innerHTML = '';
+    }
   }
 
   descEl.style.display = desc ? 'block' : 'none';
@@ -1153,6 +1414,7 @@ function openEndModal() {
   if (typeof killCutIn === 'function') killCutIn();
   if (typeof vfxClearAttackPreview === 'function') vfxClearAttackPreview();
   const won = gameState.winner === 'player';
+  recordDuelResult(won);
   if (typeof playSound === 'function') playSound(won ? 'win' : 'lose');
   if (typeof vfxDuelFinish === 'function') vfxDuelFinish(won);
   openModal('Fim de Duelo', 'Vitória de ' + getSideLabel(gameState.winner) + '!', [
@@ -1165,6 +1427,39 @@ function closeModal() {
   const overlay = document.getElementById('modal-overlay');
   overlay.style.display = 'none';
   overlay.setAttribute('aria-hidden', 'true');
+}
+
+function renderPhasePills() {
+  const container = document.getElementById('phase-pills');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const currentIdx = gameState.phaseIndex;
+  const isTurn1Player = gameState.turn === 1 && gameState.turnOwner === 'player';
+
+  PHASES.forEach((ph, idx) => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'phase-pill';
+    pill.textContent = PHASE_SHORT[ph] || ph;
+
+    if (idx === currentIdx) pill.classList.add('active');
+    else if (idx < currentIdx) pill.classList.add('done');
+
+    const blockedBattle = isTurn1Player && ph === 'BATTLE';
+    const clickable = !isAITurn() && !gameState.winner && !gameState.discardMode && idx > currentIdx && !blockedBattle;
+
+    if (blockedBattle) pill.classList.add('locked');
+    if (clickable) {
+      pill.classList.add('clickable');
+      pill.title = 'Ir para ' + ph;
+      pill.onclick = () => jumpToPhase(ph);
+    } else {
+      pill.disabled = true;
+    }
+
+    container.appendChild(pill);
+  });
 }
 
 function renderAll() {
@@ -1182,11 +1477,10 @@ function renderAll() {
   document.getElementById('player-deck-count').textContent = gameState.player.deck.length;
   document.getElementById('player-gy-count').textContent = gameState.player.gy.length;
 
-  const extraCount = typeof FUSION_MONSTERS !== 'undefined' ? FUSION_MONSTERS.length : 6;
   const oppExEl = document.getElementById('opp-extra-count');
   const plyExEl = document.getElementById('player-extra-count');
-  if (oppExEl) oppExEl.textContent = extraCount;
-  if (plyExEl) plyExEl.textContent = extraCount;
+  if (oppExEl) oppExEl.textContent = gameState.opp.extraDeck.length;
+  if (plyExEl) plyExEl.textContent = gameState.player.extraDeck.length;
 
   const fsBar = document.getElementById('field-spell-bar');
   if (gameState.fieldSpell) {
@@ -1201,8 +1495,8 @@ function renderAll() {
   document.getElementById('turn-owner').textContent = gameState.mode === 'AIVAI'
     ? (gameState.turnOwner === 'player' ? 'TURNO IA 1' : 'TURNO IA 2')
     : (gameState.turnOwner === 'player' ? 'SEU TURNO' : 'TURNO IA');
-  document.getElementById('current-phase').textContent = PHASES[gameState.phaseIndex];
   document.getElementById('phase-bar').classList.toggle('opponent-turn', gameState.turnOwner === 'opp');
+  renderPhasePills();
 
   renderST('opp-st-field', gameState.opp.st, 'opp');
   renderST('player-st-field', gameState.player.st, 'player');
@@ -1215,10 +1509,10 @@ function renderAll() {
     ? gameState.player.monsters[gameState.selectedFieldSlot]
     : null;
   const oppHasM = gameState.opp.monsters.some(Boolean);
-  const canDirect = phase === 'BATTLE' && selM && !selM.faceDown && selM.pos === 'ATK' && !selM.hasAttacked && !oppHasM;
+  const canDirect = phase === 'BATTLE' && selM && !selM.faceDown && selM.pos === 'ATK' && !selM.hasAttacked && !oppHasM && !isAITurn();
 
   const oppBar = document.getElementById('opp-info-bar');
-  if (oppBar) oppBar.classList.toggle('direct-targetable', canDirect);
+  if (oppBar) oppBar.classList.toggle('direct-targetable', Boolean(canDirect));
 
   document.getElementById('direct-attack-btn').style.display = canDirect ? 'inline-block' : 'none';
   document.getElementById('confirm-tribute-btn').style.display = gameState.tributeRequired > 0 ? 'inline-block' : 'none';
@@ -1305,16 +1599,8 @@ function renderMonsters(elId, side, owner) {
 
     div.onmouseenter = () => {
       if (gameState.attackTargetMode && owner !== gameState.turnOwner && m && gameState.selectedFieldSlot !== null && typeof vfxPreviewAttack === 'function') {
-        const attacker = gameState.player.monsters[gameState.selectedFieldSlot];
-        if (!attacker) return;
-        const atkSt = getEffectiveStats(attacker, 'player');
-        let label = 'ATK ' + atkSt.atk + ' ⚔ ?';
-        if (!m.faceDown) {
-          const defSt = getEffectiveStats(m, owner);
-          const defVal = m.pos === 'ATK' ? defSt.atk : defSt.def;
-          label = atkSt.atk + ' ⚔ ' + defVal;
-        }
-        vfxPreviewAttack('player', gameState.selectedFieldSlot, owner, i, label);
+        const info = getAttackPreviewInfo('player', gameState.selectedFieldSlot, owner, i);
+        vfxPreviewAttack('player', gameState.selectedFieldSlot, owner, i, info.label, info.outcome);
       }
     };
 

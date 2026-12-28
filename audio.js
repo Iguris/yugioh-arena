@@ -1,14 +1,15 @@
 /* ============================================================
-   AUDIO ENGINE — Efeitos Sonoros Cinematográficos & BGM Egípcia
+   AUDIO ENGINE — SFX & BGM Egípcia com Controles Separados
    ============================================================ */
 
 let _audioCtx = null;
-let _soundMuted = false;
+let _sfxMuted = false;
+let _bgmMuted = false;
 let _bgmTimer = null;
 let _bgmStep = 0;
 
-function _getAudioCtx() {
-  if (_soundMuted) return null;
+function _getAudioCtx(ignoreSfxMute = false) {
+  if (!ignoreSfxMute && _sfxMuted) return null;
   if (!_audioCtx) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -32,7 +33,7 @@ function _createNoiseBuffer(ctx, duration = 0.5) {
 }
 
 function playSound(type) {
-  const ctx = _getAudioCtx();
+  const ctx = _getAudioCtx(false);
   if (!ctx) return;
 
   const now = ctx.currentTime;
@@ -67,7 +68,7 @@ function playSound(type) {
       break;
     }
 
-    /* 2. INVOCAÇÃO-FUSÃO (Vórtice ascendente + impacto épico) */
+    /* 2. INVOCAÇÃO-FUSÃO */
     case 'fusion': {
       const freqs = [220, 277.18, 329.63, 440, 554.37, 659.25];
       freqs.forEach((f, idx) => {
@@ -243,7 +244,7 @@ function playSound(type) {
       break;
     }
 
-    /* 8. CONTADOR DE LP (estilo anime) */
+    /* 8. CONTADOR DE LP */
     case 'lp_tick': {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -319,19 +320,22 @@ function playSound(type) {
   }
 }
 
-/* Trilha de fundo sutil em escala Hijaz (tema egípcio 1999) */
+/* Trilha de fundo em escala Hijaz com pulso de baixo */
 function startEgyptianBGM() {
   stopEgyptianBGM();
+  if (_bgmMuted) return;
+
   const scale = [146.83, 155.56, 185.0, 196.0, 220.0, 233.08, 277.18, 293.66];
   const pattern = [0, 3, 2, 1, 0, 4, 3, 2, 1, 2, 3, 5, 4, 2, 1, 0];
 
   _bgmTimer = setInterval(() => {
-    if (_soundMuted) return;
-    const ctx = _getAudioCtx();
+    if (_bgmMuted) return;
+    const ctx = _getAudioCtx(true);
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const freq = scale[pattern[_bgmStep % pattern.length]];
+    const step = _bgmStep % pattern.length;
+    const freq = scale[pattern[step]];
     _bgmStep++;
 
     const osc = ctx.createOscillator();
@@ -347,6 +351,20 @@ function startEgyptianBGM() {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.44);
+
+    if (step % 4 === 0) {
+      const bass = ctx.createOscillator();
+      const bGain = ctx.createGain();
+      bass.type = 'sine';
+      bass.frequency.setValueAtTime(73.42, now);
+      bGain.gain.setValueAtTime(0.001, now);
+      bGain.gain.linearRampToValueAtTime(0.045, now + 0.05);
+      bGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.7);
+      bass.connect(bGain);
+      bGain.connect(ctx.destination);
+      bass.start(now);
+      bass.stop(now + 0.72);
+    }
   }, 460);
 }
 
@@ -358,23 +376,34 @@ function stopEgyptianBGM() {
 }
 
 function toggleMuteSound() {
-  _soundMuted = !_soundMuted;
+  _sfxMuted = !_sfxMuted;
   const btn = document.getElementById('mute-btn');
   if (btn) {
-    btn.classList.toggle('muted', _soundMuted);
-    btn.textContent = _soundMuted ? '🔇' : '🔊';
+    btn.classList.toggle('muted', _sfxMuted);
+    btn.textContent = _sfxMuted ? '🔇' : '🔊';
   }
-  if (_soundMuted) {
+  return _sfxMuted;
+}
+
+function toggleMuteBGM() {
+  _bgmMuted = !_bgmMuted;
+  const btn = document.getElementById('mute-bgm-btn');
+  if (btn) {
+    btn.classList.toggle('muted', _bgmMuted);
+    btn.textContent = _bgmMuted ? '🚫' : '🎵';
+  }
+  if (_bgmMuted) {
     stopEgyptianBGM();
   } else {
     const menu = document.getElementById('main-menu');
     if (menu && menu.style.display === 'none') startEgyptianBGM();
   }
-  return _soundMuted;
+  return _bgmMuted;
 }
 
 window.playSound = playSound;
 window.startEgyptianBGM = startEgyptianBGM;
 window.stopEgyptianBGM = stopEgyptianBGM;
 window.toggleMuteSound = toggleMuteSound;
+window.toggleMuteBGM = toggleMuteBGM;
 window.toggleMute = toggleMuteSound;

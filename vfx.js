@@ -102,7 +102,7 @@ function _spawnEnergyOrb(fromEl, toEl, color = '#fde047', iconChar = '✦', dura
   }, duration + 80);
 }
 
-/* --- 0. INÍCIO DE DUELO & BANNER DE TURNO --- */
+/* --- INÍCIO DE DUELO & BANNER DE TURNO --- */
 function vfxDuelStart() {
   const container = document.getElementById('game-container');
   if (!container) return;
@@ -147,7 +147,7 @@ function vfxTurnBanner(owner, turnNum) {
   }, 920);
 }
 
-/* --- 0B. COMPRA & DESCARTE DE CARTA --- */
+/* --- COMPRA & DESCARTE --- */
 function vfxCinematicDraw(owner) {
   const deckEl = document.getElementById(owner + '-deck-count');
   const targetEl = owner === 'player'
@@ -166,7 +166,7 @@ function vfxCinematicDiscard(owner) {
   _spawnEnergyOrb(fromEl, gyEl, '#a855f7', '💀', 520);
 }
 
-/* --- 1. INVOCAÇÃO / TRIBUTO / SETAR --- */
+/* --- INVOCAÇÃO / TRIBUTO / SET S/T --- */
 function vfxCinematicSummon(owner, slotIdx, isRare = false, tributeSlots = []) {
   const targetSlot = _getSlotElement(owner, slotIdx, 'monster');
 
@@ -213,7 +213,7 @@ function vfxCinematicSetST(owner, slotIdx) {
   );
 }
 
-/* --- 2. POSIÇÃO (ATK / DEF) & FLIP --- */
+/* --- POSIÇÃO & FLIP --- */
 function vfxCinematicPosition(owner, slotIdx, newPos) {
   if (newPos === 'DEF') {
     vfxCinematicDefense(owner, slotIdx, 'DEFESA!');
@@ -271,11 +271,11 @@ function vfxCinematicFlip(owner, slotIdx, cardName = '') {
   }
 }
 
-/* --- 3. ATAQUE CINEMATOGRÁFICO (Raio + Corte + Tremor) --- */
-function vfxCinematicAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '', intercepted = false) {
+/* --- ATAQUE CINEMATOGRÁFICO --- */
+function vfxCinematicAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '', intercepted = false, outcome = 'neutral') {
   if (typeof playSound === 'function') playSound('attack');
 
-  vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText);
+  vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText, outcome);
 
   if (intercepted) {
     setTimeout(() => {
@@ -306,7 +306,7 @@ function vfxCinematicAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = ''
   }, 160);
 }
 
-/* --- 4. EFEITO DE MAGIA CINEMATOGRÁFICO --- */
+/* --- MAGIAS --- */
 function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) {
   if (typeof playSound === 'function') playSound('spell');
 
@@ -324,7 +324,6 @@ function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) 
   );
 
   if (effectType === 'destroy_opp_monsters' && Array.isArray(targets)) {
-    // Raigeki: raios nos monstros atingidos
     targets.forEach((t, idx) => {
       setTimeout(() => {
         _spawnFieldEffect(
@@ -338,7 +337,6 @@ function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) 
     });
     _triggerScreenShake(true);
   } else if (effectType === 'destroy_all') {
-    // Buraco Negro: singularidade no centro do campo
     _spawnFieldEffect(
       owner,
       null,
@@ -351,7 +349,6 @@ function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) 
     );
     _triggerScreenShake(true);
   } else if (effectType === 'destroy_lowest' && targets.length > 0) {
-    // Fissura
     targets.forEach(t => {
       _spawnFieldEffect(
         t.owner,
@@ -382,7 +379,7 @@ function vfxCinematicSpell(owner, slotIdx, effectType = 'normal', targets = []) 
   }
 }
 
-/* --- 5. EFEITO DE ARMADILHA CINEMATOGRÁFICO --- */
+/* --- ARMADILHAS --- */
 function vfxCinematicTrap(owner, slotIdx, effectType = 'normal', extra = {}) {
   if (typeof playSound === 'function') playSound('trap');
 
@@ -423,7 +420,7 @@ function vfxCinematicTrap(owner, slotIdx, effectType = 'normal', extra = {}) {
   _triggerScreenShake(false);
 }
 
-/* --- 6. EFEITO DE FUSÃO CINEMATOGRÁFICO --- */
+/* --- FUSÃO --- */
 function vfxCinematicFusion(owner, slotIdx, materialSources = []) {
   if (typeof playSound === 'function') playSound('fusion');
 
@@ -457,7 +454,7 @@ function vfxCinematicFusion(owner, slotIdx, materialSources = []) {
   }, materialSources.length > 0 ? 180 : 0);
 }
 
-/* --- 7. DESTRUIÇÃO DE CARTA --- */
+/* --- DESTRUIÇÃO --- */
 function vfxCinematicDestroy(owner, slotIdx, zoneType = 'monster') {
   if (typeof playSound === 'function') playSound('destroy');
 
@@ -479,21 +476,20 @@ function vfxCinematicDestroy(owner, slotIdx, zoneType = 'monster') {
   _triggerScreenShake(true);
 }
 
-/* --- 8. VITÓRIA / DERROTA --- */
+/* --- FIM DE DUELO --- */
 function vfxDuelFinish(won) {
   const container = document.getElementById('game-container');
   if (!container) return;
 
   const ov = document.createElement('div');
   ov.className = 'vfx-finish-overlay ' + (won ? 'win' : 'lose');
-  ov.innerHTML = `<div class="vfx-finish-burst"></div>`;
   container.appendChild(ov);
   setTimeout(() => {
     if (ov.parentNode) ov.remove();
   }, 1600);
 }
 
-/* --- Números de dano flutuantes --- */
+/* --- DANO FLUTUANTE / FLASH / FASE / ENTRADA --- */
 function vfxDamageNumber(owner, amount) {
   const num = Number(amount);
   if (!owner || !num) return;
@@ -517,7 +513,6 @@ function vfxDamageNumber(owner, amount) {
   }, 950);
 }
 
-/* --- Flash vermelho no container ao tomar dano --- */
 function vfxDamageFlash() {
   const container = document.getElementById('game-container');
   if (!container) return;
@@ -527,7 +522,6 @@ function vfxDamageFlash() {
   setTimeout(() => container.classList.remove('damage-flash'), 450);
 }
 
-/* --- Banner de fase --- */
 function vfxPhaseBanner(phaseName, phaseIndex) {
   if (_lastPhaseShown === phaseIndex) return;
   _lastPhaseShown = phaseIndex;
@@ -557,7 +551,6 @@ function vfxPhaseBanner(phaseName, phaseIndex) {
   }, 850);
 }
 
-/* --- Animação de entrada para cartas recém-invocadas --- */
 function vfxAnimateNewCards(elId, side) {
   const el = document.getElementById(elId);
   if (!el || !side || !Array.isArray(side.monsters)) return;
@@ -594,7 +587,7 @@ function vfxAnimateNewCards(elId, side) {
 }
 
 /* ============================================================
-   SETAS E INDICADORES DE ATAQUE (Battle Phase)
+   SETAS E INDICADORES DE ATAQUE (SVG CORRIGIDO + COR RESULTADO)
    ============================================================ */
 
 function _ensureAttackSVG(container, id) {
@@ -612,7 +605,7 @@ function _ensureAttackSVG(container, id) {
   return svg;
 }
 
-function _drawArrowGraphic(svg, container, p1, p2, labelText, isPreview = false) {
+function _drawArrowGraphic(svg, container, p1, p2, labelText, isPreview = false, outcome = 'neutral') {
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
   const angle = Math.atan2(dy, dx);
@@ -660,9 +653,9 @@ function _drawArrowGraphic(svg, container, p1, p2, labelText, isPreview = false)
   if (labelText) {
     if (!pill) {
       pill = document.createElement('div');
-      pill.className = 'atk-label-pill ' + pillClass;
       container.appendChild(pill);
     }
+    pill.className = 'atk-label-pill ' + pillClass + ' outcome-' + outcome;
     pill.textContent = labelText;
     pill.style.left = ((p1.x + p2.x) / 2) + 'px';
     pill.style.top = ((p1.y + p2.y) / 2) + 'px';
@@ -691,7 +684,7 @@ function _clearAttackExec() {
   if (pill && pill.parentNode) pill.remove();
 }
 
-function vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText = '') {
+function vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText = '', outcome = 'neutral') {
   const container = document.getElementById('game-container');
   if (!container) return;
 
@@ -711,7 +704,7 @@ function vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText = '') {
   const p2 = _getCenterRelative(toEl, container);
   const svg = _ensureAttackSVG(container, 'attack-exec-svg');
 
-  _drawArrowGraphic(svg, container, p1, p2, labelText, false);
+  _drawArrowGraphic(svg, container, p1, p2, labelText, false, outcome);
 
   const duration = (typeof gameState !== 'undefined' && gameState && typeof gameState.speed === 'number')
     ? Math.max(420, Math.min(850, gameState.speed * 0.75))
@@ -722,7 +715,7 @@ function vfxAttackArrow(atkOwner, atkSlot, defOwner, defSlot, labelText = '') {
   }, duration);
 }
 
-function vfxPreviewAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '') {
+function vfxPreviewAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '', outcome = 'neutral') {
   const container = document.getElementById('game-container');
   if (!container) return;
 
@@ -740,7 +733,7 @@ function vfxPreviewAttack(atkOwner, atkSlot, defOwner, defSlot, labelText = '') 
   const p2 = _getCenterRelative(toEl, container);
   const svg = _ensureAttackSVG(container, 'attack-preview-svg');
 
-  _drawArrowGraphic(svg, container, p1, p2, labelText, true);
+  _drawArrowGraphic(svg, container, p1, p2, labelText, true, outcome);
 }
 
 function vfxClearAttackPreview() {

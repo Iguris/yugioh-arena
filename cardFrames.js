@@ -153,3 +153,17 @@ function getPreviewCardHTML(card) {
     '<div class="preview-footer">' + escapeHTML(statsText) + '</div>' +
     holo;
 }
+
+function getMiniCardHTML(card) {
+  if (!card) return '';
+  const stats = card.type === 'monster'
+    ? (card.atk + '/' + card.def)
+    : (isFusionSubType(card) ? 'FUSÃO' : String(card.type || '').toUpperCase());
+
+  return '' +
+    '<div class="mini-card-icon">' + (card.icon || '𓂀') + '</div>' +
+    '<div class="mini-card-info">' +
+      '<div class="mini-card-name">' + getCardName(card) + '</div>' +
+      '<div class="mini-card-sub">' + escapeHTML(stats) + '</div>' +
+    '</div>';
+}
