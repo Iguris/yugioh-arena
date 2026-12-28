@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yu-Gi-Oh! — Battle City Mobile 3D</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-container">
+    <!-- Barra Superior -->
+    <div class="settings-bar">
+      <button id="mode-pve" class="active" onclick="setGameMode('PVE')">1P vs IA</button>
+      <button id="mode-aivai" onclick="setGameMode('AIVAI')">IA vs IA</button>
+      <select id="speed-select" onchange="setGameSpeed(this.value)">
+        <option value="1000">1x Vel</option>
+        <option value="500">2x Vel</option>
+        <option value="200">5x Vel</option>
+      </select>
+      <button id="mute-btn" onclick="toggleMute()" title="Som">🔊</button>
+      <button id="restart-btn" onclick="initGame()">↻ Reiniciar</button>
+    </div>
+
+    <!-- Info Oponente -->
+    <div id="opp-info-bar" class="info-bar opponent">
+      <span class="label">KAIBA / FARAÓ IA</span>
+      <span class="lp-display">LP <b id="opp-lp">4000</b></span>
+      <span class="zone-counters">
+        DECK <b id="opp-deck-count">19</b> •
+        <a href="#" onclick="inspectZone('opp','gy'); return false;">GY <b id="opp-gy-count">0</b></a>
+      </span>
+    </div>
+
+    <!-- Magia de Campo Ativa -->
+    <div id="field-spell-bar" class="field-spell-bar empty">
+      [ SISTEMA HOLOGRÁFICO: SEM CAMPO ATIVO ]
+    </div>
+
+    <!-- PALCO 3D DA ARENA -->
+    <div class="arena-3d-viewport">
+      <div class="arena-3d-board">
+        <!-- Campo do Oponente -->
+        <div id="opp-st-field" class="st-field"></div>
+        <div id="opp-monster-field" class="field"></div>
+
+        <!-- Barra Central de Fases -->
+        <div id="phase-bar" class="phase-bar">
+          <div class="turn-info">
+            <div>T<span id="turn-num">1</span> • <span id="turn-owner">SEU TURNO</span></div>
+            <div>FASE: <span id="current-phase">MAIN 1</span></div>
+          </div>
+          <div class="action-buttons">
+            <button id="direct-attack-btn" style="display:none;" onclick="executeDirectAttack()">⚔️ DIRETO</button>
+            <button id="confirm-tribute-btn" style="display:none;" onclick="confirmTributeSummon()">🔥 TRIBUTAR</button>
+            <button id="cancel-action-btn" style="display:none;" onclick="cancelSelection()">✖</button>
+            <button id="next-phase-btn" onclick="nextPhase()">FASE ➔</button>
+          </div>
+        </div>
+
+        <!-- Campo do Jogador -->
+        <div id="player-monster-field" class="field active-turn"></div>
+        <div id="player-st-field" class="st-field"></div>
+      </div>
+    </div>
+
+    <!-- Ações de Monstro no Campo -->
+    <div id="field-actions" class="field-actions" style="display:none;">
+      <button id="change-pos-btn" onclick="changeMonsterPosition()">🔄 POSIÇÃO (ATK/DEF)</button>
+      <button id="flip-summon-btn" style="display:none;" onclick="flipSummonMonster()">👁️ VIRAR (FLIP)</button>
+      <button id="deselect-field-btn" onclick="cancelSelection()">FECHAR</button>
+    </div>
+
+    <!-- Info Jogador -->
+    <div id="player-info-bar" class="info-bar self">
+      <span class="label">DUELISTA</span>
+      <span class="lp-display">LP <b id="player-lp">4000</b></span>
+      <span class="zone-counters">
+        DECK <b id="player-deck-count">19</b> •
+        <a href="#" onclick="inspectZone('player','gy'); return false;">GY <b id="player-gy-count">0</b></a> •
+        <a href="#" onclick="inspectZone('player','extra'); return false;">EX <b>2</b></a>
+      </span>
+    </div>
+
+    <!-- Mão do Jogador -->
+    <div class="hand-container">
+      <div class="hand-title">MÃO DO DUELISTA (<span id="hand-count">0</span>)</div>
+      <div id="player-hand" class="hand-cards"></div>
+    </div>
+
+    <!-- Log de Batalha -->
+    <div id="battle-log" class="battle-log"></div>
+
+    <!-- Modal -->
+    <div id="modal-overlay" class="modal-overlay" style="display:none;">
+      <div class="modal-box">
+        <h3 id="modal-title">Escolha uma Ação</h3>
+        <p id="modal-desc"></p>
+        <div id="modal-buttons" class="modal-buttons"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="cards.js"></script>
+  <script src="engine.js"></script>
+  <script src="ai.js"></script>
+</body>
+</html>
