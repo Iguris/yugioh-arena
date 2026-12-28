@@ -1,5 +1,34 @@
 let audioCtx = null;
 let isMuted = false;
+let bgmTimer = null;
+let bgmStep = 0;
+let isBgmPlaying = false;
+
+// Escala Egípcia (Hijaz em Ré: D, Eb, F#, G, A, Bb, C, D)
+const EGYPT_MELODY = [
+  { f: 293.66, d: 0.45 }, // D4
+  { f: 311.13, d: 0.22 }, // Eb4
+  { f: 369.99, d: 0.45 }, // F#4
+  { f: 392.00, d: 0.22 }, // G4
+  { f: 440.00, d: 0.45 }, // A4
+  { f: 466.16, d: 0.22 }, // Bb4
+  { f: 440.00, d: 0.22 }, // A4
+  { f: 392.00, d: 0.22 }, // G4
+  { f: 369.99, d: 0.45 }, // F#4
+  { f: 311.13, d: 0.22 }, // Eb4
+  { f: 293.66, d: 0.65 }, // D4
+  { f: 0,      d: 0.22 }, // Pausa
+  { f: 440.00, d: 0.35 }, // A4
+  { f: 466.16, d: 0.22 }, // Bb4
+  { f: 587.33, d: 0.45 }, // D5
+  { f: 466.16, d: 0.22 }, // Bb4
+  { f: 440.00, d: 0.35 }, // A4
+  { f: 369.99, d: 0.35 }, // F#4
+  { f: 392.00, d: 0.22 }, // G4
+  { f: 311.13, d: 0.35 }, // Eb4
+  { f: 293.66, d: 0.70 }, // D4
+  { f: 0,      d: 0.25 }  // Pausa
+];
 
 function ensureAudio() {
   if (!audioCtx) {
@@ -11,6 +40,84 @@ function ensureAudio() {
   }
 }
 
+function playBgmNote(freq, duration) {
+  if (isMuted || !isBgmPlaying) return;
+  ensureAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+
+  // 1. Melodia Egípcia (timbre estilo Ney / Sopro do Deserto)
+  if (freq > 0) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.95);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  // 2. Bordão Grave Egípcio (Ré2 = 73.42 Hz a cada 4 passos)
+  if (bgmStep % 4 === 0) {
+    const drone = audioCtx.createOscillator();
+    const droneGain = audioCtx.createGain();
+    drone.type = 'sine';
+    drone.frequency.setValueAtTime(73.42, now);
+
+    droneGain.gain.setValueAtTime(0.04, now);
+    droneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+
+    drone.connect(droneGain);
+    droneGain.connect(audioCtx.destination);
+    drone.start(now);
+    drone.stop(now + 1.0);
+  }
+
+  // 3. Percussão Tribal Suave (Darbuka grave/aguda)
+  const drum = audioCtx.createOscillator();
+  const drumGain = audioCtx.createGain();
+  const isAccent = bgmStep % 2 === 0;
+  drum.type = 'sine';
+  drum.frequency.setValueAtTime(isAccent ? 110 : 165, now);
+  drum.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+
+  drumGain.gain.setValueAtTime(isAccent ? 0.045 : 0.025, now);
+  drumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+  drum.connect(drumGain);
+  drumGain.connect(audioCtx.destination);
+  drum.start(now);
+  drum.stop(now + 0.11);
+}
+
+function scheduleNextBgmStep() {
+  if (!isBgmPlaying) return;
+  const note = EGYPT_MELODY[bgmStep % EGYPT_MELODY.length];
+  playBgmNote(note.f, note.d);
+  bgmStep++;
+  bgmTimer = setTimeout(scheduleNextBgmStep, note.d * 1000);
+}
+
+function startEgyptianBGM() {
+  ensureAudio();
+  if (isBgmPlaying) return;
+  isBgmPlaying = true;
+  bgmStep = 0;
+  scheduleNextBgmStep();
+}
+
+function stopEgyptianBGM() {
+  isBgmPlaying = false;
+  clearTimeout(bgmTimer);
+}
+
 function toggleMute() {
   isMuted = !isMuted;
   const btn = document.getElementById('mute-btn');
@@ -18,7 +125,13 @@ function toggleMute() {
     btn.textContent = isMuted ? '🔇' : '🔊';
     btn.classList.toggle('muted', isMuted);
   }
-  if (!isMuted) playTone(520, 'sine', 0.08, 0.12);
+  if (!isMuted) {
+    ensureAudio();
+    playTone(520, 'sine', 0.08, 0.12);
+    if (!isBgmPlaying && document.getElementById('main-menu')?.style.display === 'none') {
+      startEgyptianBGM();
+    }
+  }
 }
 
 function playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, delay = 0) {

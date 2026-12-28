@@ -2,10 +2,12 @@ const PHASES = ['DRAW', 'MAIN 1', 'BATTLE', 'MAIN 2', 'END'];
 
 let gameState = {
   mode: 'PVE',
+  playerDeckKey: 'YUGI',
+  oppDeckKey: 'KAIBA',
   speed: 1000,
   turn: 1,
   turnOwner: 'player',
-  phaseIndex: 1,
+  phaseIndex: 0,
   normalSummonUsed: false,
   fieldSpell: null,
   winner: null,
@@ -15,11 +17,57 @@ let gameState = {
   tributeSelected: [],
   pendingSummonCard: null,
   attackTargetMode: false,
+  discardMode: false,
   aiTimer: null,
   displayedLP: { player: 4000, opp: 4000 },
   player: { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] },
   opp:    { lp: 4000, deck: [], hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] }
 };
+
+function getSideLabel(owner) {
+  if (gameState.mode === 'AIVAI') {
+    const pName = (CHARACTER_PROFILES[gameState.playerDeckKey]?.title || 'IA 1').split(' ')[1] || 'IA 1';
+    const oName = (CHARACTER_PROFILES[gameState.oppDeckKey]?.title || 'IA 2').split(' ')[1] || 'IA 2';
+    return owner === 'player' ? pName + ' (IA 1)' : oName + ' (IA 2)';
+  }
+  return owner === 'player' ? 'Você' : 'Oponente';
+}
+
+function selectMenuChar(side, charKey) {
+  if (typeof playSound === 'function') playSound('draw');
+  if (side === 'player') {
+    gameState.playerDeckKey = charKey;
+  } else {
+    gameState.oppDeckKey = charKey;
+  }
+  const gridId = side === 'player' ? 'player-char-grid' : 'opp-char-grid';
+  document.querySelectorAll('#' + gridId + ' .char-card').forEach(el => {
+    el.classList.toggle('selected', el.dataset.char === charKey);
+  });
+}
+
+function selectMenuMode(mode) {
+  if (typeof playSound === 'function') playSound('draw');
+  gameState.mode = mode;
+  document.getElementById('menu-mode-pve').classList.toggle('active', mode === 'PVE');
+  document.getElementById('menu-mode-aivai').classList.toggle('active', mode === 'AIVAI');
+}
+
+function startDuelFromMenu() {
+  if (typeof playSound === 'function') playSound('summon');
+  if (typeof startEgyptianBGM === 'function') startEgyptianBGM();
+  document.getElementById('main-menu').style.display = 'none';
+  document.getElementById('mode-pve').classList.toggle('active', gameState.mode === 'PVE');
+  document.getElementById('mode-aivai').classList.toggle('active', gameState.mode === 'AIVAI');
+  initGame();
+}
+
+function returnToMenu() {
+  clearTimeout(gameState.aiTimer);
+  if (typeof stopEgyptianBGM === 'function') stopEgyptianBGM();
+  closeModal();
+  document.getElementById('main-menu').style.display = 'flex';
+}
 
 function logMsg(text) {
   const el = document.getElementById('battle-log');
@@ -76,17 +124,29 @@ function setGameMode(mode) {
   initGame();
 }
 
+function setPlayerDeck(deckKey) {
+  gameState.playerDeckKey = deckKey;
+  gameState.oppDeckKey = deckKey === 'KAIBA' ? 'YUGI' : 'KAIBA';
+  initGame();
+}
+
 function setGameSpeed(val) {
   gameState.speed = Number(val);
 }
 
 function initGame() {
   clearTimeout(gameState.aiTimer);
+  const pInfo = CHARACTER_PROFILES[gameState.playerDeckKey] || { title: 'DUELISTA' };
+  const oInfo = CHARACTER_PROFILES[gameState.oppDeckKey] || { title: 'OPONENTE' };
+
+  document.getElementById('player-name-label').textContent = gameState.mode === 'AIVAI' ? pInfo.title + ' IA' : pInfo.title;
+  document.getElementById('opp-name-label').textContent = oInfo.title + ' IA';
+
   gameState = {
     ...gameState,
     turn: 1,
     turnOwner: 'player',
-    phaseIndex: 1,
+    phaseIndex: 0,
     normalSummonUsed: false,
     fieldSpell: null,
     winner: null,
@@ -96,21 +156,31 @@ function initGame() {
     tributeSelected: [],
     pendingSummonCard: null,
     attackTargetMode: false,
+    discardMode: false,
     aiTimer: null,
     displayedLP: { player: 4000, opp: 4000 },
-    player: { lp: 4000, deck: createDeck(), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] },
-    opp:    { lp: 4000, deck: createDeck(), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] }
+    player: { lp: 4000, deck: createDeck(gameState.playerDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] },
+    opp:    { lp: 4000, deck: createDeck(gameState.oppDeckKey), hand: [], monsters: Array(5).fill(null), st: Array(5).fill(null), gy: [], banish: [] }
   };
 
   document.getElementById('battle-log').innerHTML = '';
   closeModal();
 
-  for (let i = 0; i < 4; i++) {
+  if (document.getElementById('main-menu')?.style.display === 'none' && typeof startEgyptianBGM === 'function') {
+    startEgyptianBGM();
+  }
+
+  // Regra Oficial: 5 cartas iniciais para cada duelista
+  for (let i = 0; i < 5; i++) {
     drawCard('player', false);
     drawCard('opp', false);
   }
 
-  logMsg('Arena Mobile 3D iniciada! Duelo pronto.');
+  // Saque do Turno 1 (vai para 6 cartas)
+  drawCard('player', true);
+  gameState.phaseIndex = 1;
+
+  logMsg('Mão inicial: 5 cartas + 1 saque por turno. Limite de 6 na End Phase.');
   renderAll();
 
   if (gameState.mode === 'AIVAI') {
@@ -119,15 +189,23 @@ function initGame() {
 }
 
 function inspectZone(owner, zoneType) {
-  const labelOwner = owner === 'player' ? 'Seu' : 'Oponente';
+  const labelOwner = getSideLabel(owner);
   if (zoneType === 'gy') {
     const list = gameState[owner].gy;
     const text = list.length ? list.map(c => '• ' + c.name).join('\n') : 'Nenhuma carta no Cemitério.';
     openModal('Cemitério (' + labelOwner + ')', text, [{ label: 'Fechar', action: closeModal }]);
   } else if (zoneType === 'extra') {
     const text = FUSION_MONSTERS.map(f => '• ' + f.name + ' (ATK ' + f.atk + ' / DEF ' + f.def + ')').join('\n');
-    openModal('Extra Deck (' + labelOwner + ')', text, [{ label: 'Fechar', action: closeModal }]);
+    openModal('Extra Deck 1999 (' + labelOwner + ')', text, [{ label: 'Fechar', action: closeModal }]);
   }
+}
+
+function inspectSelectedMonster() {
+  const idx = gameState.selectedFieldSlot;
+  if (idx === null) return;
+  const m = gameState.player.monsters[idx];
+  if (!m) return;
+  openModal(m.name, '', [{ label: 'Fechar', action: closeModal }], m);
 }
 
 function drawCard(owner, announce = true) {
@@ -137,15 +215,10 @@ function drawCard(owner, announce = true) {
     return null;
   }
   const card = side.deck.pop();
-  if (side.hand.length < 7) {
-    side.hand.push(card);
-    if (announce) {
-      if (typeof playSound === 'function') playSound('draw');
-      logMsg((owner === 'player' ? 'Você' : 'Faraó IA') + ' comprou ' + card.name + '.');
-    }
-  } else {
-    side.gy.push(card);
-    if (announce) logMsg('Mão cheia! ' + card.name + ' foi para o Cemitério.');
+  side.hand.push(card);
+  if (announce) {
+    if (typeof playSound === 'function') playSound('draw');
+    logMsg(getSideLabel(owner) + ' comprou ' + card.name + ' (' + side.hand.length + ' na mão).');
   }
   return card;
 }
@@ -153,7 +226,7 @@ function drawCard(owner, announce = true) {
 function checkDeckOut(owner) {
   if (gameState.winner) return;
   gameState.winner = owner === 'player' ? 'opp' : 'player';
-  logMsg(owner === 'player' ? 'Seu Deck acabou!' : 'O Deck da IA acabou!');
+  logMsg('Deck de ' + getSideLabel(owner) + ' acabou!');
   openEndModal();
 }
 
@@ -164,10 +237,7 @@ function getEffectiveStats(monster, owner) {
   if (fs) {
     if (fs.card.effect === 'field_yami' && monster.attr === 'DARK') { atk += 300; def += 300; }
     if (fs.card.effect === 'field_forest' && monster.attr === 'EARTH') { atk += 300; def += 300; }
-  }
-  if (monster.id === 'c10') {
-    const dmCount = gameState[owner].gy.filter(c => c.id === 'c6').length;
-    atk += dmCount * 300;
+    if (fs.card.effect === 'field_mountain' && (monster.attr === 'LIGHT' || monster.attr === 'WIND')) { atk += 300; def += 300; }
   }
   return { atk: Math.max(0, atk), def: Math.max(0, def) };
 }
@@ -190,66 +260,91 @@ function cancelSelection() {
 
 function onHandCardClick(index) {
   if (gameState.winner || isAITurn()) return;
-  const phase = PHASES[gameState.phaseIndex];
-  if (phase !== 'MAIN 1' && phase !== 'MAIN 2') {
-    logMsg('Você só pode jogar cartas da mão na Main Phase.');
-    return;
-  }
-
   const card = gameState.player.hand[index];
   if (!card) return;
 
+  if (gameState.discardMode) {
+    const discarded = gameState.player.hand.splice(index, 1)[0];
+    gameState.player.gy.push(discarded);
+    if (typeof playSound === 'function') playSound('draw');
+    logMsg('End Phase: Você descartou ' + discarded.name + ' para o Cemitério.');
+
+    if (gameState.player.hand.length > 6) {
+      openEndPhaseDiscardModal();
+    } else {
+      gameState.discardMode = false;
+      closeModal();
+      completeTurnSwitch();
+    }
+    return;
+  }
+
+  const phase = PHASES[gameState.phaseIndex];
+  const isMainPhase = (phase === 'MAIN 1' || phase === 'MAIN 2');
+
   cancelSelection();
   gameState.selectedHandIndex = index;
+
+  if (!isMainPhase) {
+    openModal(card.name, 'Você só pode jogar cartas na Main Phase.', [{ label: 'Fechar', action: closeModal }], card);
+    return;
+  }
 
   if (card.type === 'monster') {
     const req = getTributeCount(card.level);
     const availableTributes = gameState.player.monsters.filter(m => m !== null).length;
     const emptySlot = gameState.player.monsters.findIndex(m => m === null);
 
+    const buttons = [];
     if (gameState.normalSummonUsed) {
-      logMsg('Você já realizou sua Invocação Normal neste turno.');
-      return;
+      buttons.push({ label: 'Invocação Normal já usada neste turno', action: closeModal });
+    } else if (req > 0 && availableTributes < req) {
+      buttons.push({ label: 'Requer ' + req + ' Tributo(s) no campo', action: closeModal });
+    } else if (emptySlot === -1 && req === 0) {
+      buttons.push({ label: 'Campo de Monstros cheio', action: closeModal });
+    } else {
+      buttons.push({ label: 'Invocar em Ataque (ATK)', action: () => beginMonsterSummon(index, 'ATK', false) });
+      buttons.push({ label: 'Baixar em Defesa (DEF)', action: () => beginMonsterSummon(index, 'DEF', true) });
     }
-    if (req > 0 && availableTributes < req) {
-      logMsg('Precisa de ' + req + ' tributo(s) para ' + card.name + '.');
-      return;
-    }
-    if (emptySlot === -1 && req === 0) {
-      logMsg('Sua zona de monstros está cheia.');
-      return;
-    }
+    buttons.push({ label: 'Cancelar', action: closeModal });
 
-    const tribLabel = req ? ' • Requer ' + req + ' tributo(s)' : '';
-    openModal(
-      card.name,
-      'Nível ' + card.level + ' • ATK ' + card.atk + ' / DEF ' + card.def + tribLabel,
-      [
-        { label: 'Invocar em Ataque', action: () => beginMonsterSummon(index, 'ATK', false) },
-        { label: 'Baixar em Defesa', action: () => beginMonsterSummon(index, 'DEF', true) },
-        { label: 'Cancelar', action: closeModal }
-      ]
-    );
+    openModal(card.name, '', buttons, card);
   } else if (card.type === 'spell') {
     openModal(
       card.name,
-      card.desc,
+      '',
       [
         { label: 'Ativar Magia', action: () => { closeModal(); activateSpell('player', index); } },
         { label: 'Baixar no Campo', action: () => { closeModal(); setSpellOrTrap('player', index); } },
         { label: 'Cancelar', action: closeModal }
-      ]
+      ],
+      card
     );
   } else if (card.type === 'trap') {
     openModal(
       card.name,
-      card.desc,
+      '',
       [
         { label: 'Baixar Armadilha', action: () => { closeModal(); setSpellOrTrap('player', index); } },
         { label: 'Cancelar', action: closeModal }
-      ]
+      ],
+      card
     );
   }
+}
+
+function openEndPhaseDiscardModal() {
+  const excess = gameState.player.hand.length - 6;
+  const buttons = gameState.player.hand.map((c, idx) => ({
+    label: 'Descartar: ' + c.name + (c.type === 'monster' ? ' (' + c.atk + '/' + c.def + ')' : ''),
+    action: () => onHandCardClick(idx)
+  }));
+  openModal(
+    'End Phase — Limite de 6 Cartas',
+    'Você tem ' + gameState.player.hand.length + ' cartas na mão. Escolha ' + excess + ' carta(s) para descartar ao Cemitério:',
+    buttons
+  );
+  renderAll();
 }
 
 function beginMonsterSummon(handIndex, pos, faceDown) {
@@ -309,7 +404,7 @@ function summonMonster(owner, handIndex, pos, faceDown, tributeSlots) {
 
   if (typeof playSound === 'function') playSound('summon');
   const tribText = tributeSlots.length ? ' (tributando ' + tributeSlots.length + ')' : '';
-  const who = owner === 'player' ? 'Você' : 'Faraó IA';
+  const who = getSideLabel(owner);
   const actionWord = faceDown ? 'baixou' : 'invocou';
   const cardLabel = faceDown ? 'um monstro' : card.name;
   logMsg(who + ' ' + actionWord + ' ' + cardLabel + ' em ' + pos + tribText + '.');
@@ -326,13 +421,14 @@ function setSpellOrTrap(owner, handIndex) {
   const card = side.hand.splice(handIndex, 1)[0];
   side.st[slotIdx] = { ...card, setTurn: gameState.turn };
   if (typeof playSound === 'function') playSound('draw');
-  logMsg((owner === 'player' ? 'Você' : 'Faraó IA') + ' baixou uma carta em Magia/Armadilha.');
+  logMsg(getSideLabel(owner) + ' baixou uma carta em Magia/Armadilha.');
   cancelSelection();
 }
 
 function activateSpell(owner, handIndex) {
   const side = gameState[owner];
-  const oppSide = gameState[owner === 'player' ? 'opp' : 'player'];
+  const oppOwner = owner === 'player' ? 'opp' : 'player';
+  const oppSide = gameState[oppOwner];
   const card = side.hand[handIndex];
   if (!card) return;
 
@@ -362,14 +458,14 @@ function activateSpell(owner, handIndex) {
       canChangePos: false
     };
     if (typeof playSound === 'function') playSound('fusion');
-    logMsg('INVOCAÇÃO-FUSÃO! ' + (owner === 'player' ? 'Você' : 'Faraó IA') + ' invocou ' + fusionTemplate.name + ' (ATK ' + fusionTemplate.atk + ')!');
+    logMsg('INVOCAÇÃO-FUSÃO! ' + getSideLabel(owner) + ' invocou ' + fusionTemplate.name + ' (ATK ' + fusionTemplate.atk + ')!');
     cancelSelection();
     return;
   }
 
   side.hand.splice(handIndex, 1);
   if (typeof playSound === 'function') playSound('spell');
-  logMsg((owner === 'player' ? 'Você' : 'Faraó IA') + ' ativou ' + card.name + '!');
+  logMsg(getSideLabel(owner) + ' ativou ' + card.name + '!');
 
   if (card.effect === 'destroy_all') {
     [side, oppSide].forEach(s => {
@@ -378,13 +474,37 @@ function activateSpell(owner, handIndex) {
     if (typeof playSound === 'function') playSound('destroy');
     logMsg('Todos os monstros no campo foram destruídos!');
     side.gy.push(card);
+  } else if (card.effect === 'destroy_opp_monsters') {
+    oppSide.monsters.forEach((m, i) => { if (m) { oppSide.gy.push(m); oppSide.monsters[i] = null; } });
+    if (typeof playSound === 'function') playSound('destroy');
+    logMsg('Raigeki fulminou todos os monstros de ' + getSideLabel(oppOwner) + '!');
+    side.gy.push(card);
+  } else if (card.effect === 'destroy_lowest') {
+    let lowestIdx = -1;
+    let lowestAtk = Infinity;
+    oppSide.monsters.forEach((m, i) => {
+      if (m && !m.faceDown) {
+        const st = getEffectiveStats(m, oppOwner);
+        if (st.atk < lowestAtk) { lowestAtk = st.atk; lowestIdx = i; }
+      }
+    });
+    if (lowestIdx !== -1) {
+      const target = oppSide.monsters[lowestIdx];
+      oppSide.gy.push(target);
+      oppSide.monsters[lowestIdx] = null;
+      if (typeof playSound === 'function') playSound('destroy');
+      logMsg('Fissura destruiu ' + target.name + '!');
+    } else {
+      logMsg('Nenhum monstro virado para cima encontrado.');
+    }
+    side.gy.push(card);
   } else if (card.effect === 'draw_2') {
     drawCard(owner);
     drawCard(owner);
     side.gy.push(card);
   } else if (card.effect === 'heal_1000') {
     side.lp += 1000;
-    logMsg((owner === 'player' ? 'Você' : 'Faraó IA') + ' recuperou 1000 LP!');
+    logMsg(getSideLabel(owner) + ' recuperou 1000 LP!');
     side.gy.push(card);
   } else if (card.subType === 'field') {
     if (gameState.fieldSpell) {
@@ -400,7 +520,7 @@ function activateSpell(owner, handIndex) {
 }
 
 function onMonsterSlotClick(owner, slotIdx) {
-  if (gameState.winner) return;
+  if (gameState.winner || gameState.discardMode) return;
 
   if (owner === 'player' && gameState.tributeRequired > 0 && gameState.player.monsters[slotIdx]) {
     const posInArr = gameState.tributeSelected.indexOf(slotIdx);
@@ -417,6 +537,14 @@ function onMonsterSlotClick(owner, slotIdx) {
     const attackerSlot = gameState.selectedFieldSlot;
     if (attackerSlot !== null) {
       resolveAttack(gameState.turnOwner, attackerSlot, owner, slotIdx);
+    }
+    return;
+  }
+
+  if (owner === 'opp' && !gameState.attackTargetMode) {
+    const oppM = gameState.opp.monsters[slotIdx];
+    if (oppM && !oppM.faceDown) {
+      openModal(oppM.name, '', [{ label: 'Fechar', action: closeModal }], oppM);
     }
     return;
   }
@@ -448,10 +576,22 @@ function triggerTrapOnAttack(defenderOwner, attackerOwner, attackerSlot) {
   if (trapIdx === -1) return false;
 
   const trap = defSide.st[trapIdx];
+  const stats = getEffectiveStats(attacker, attackerOwner);
+
+  if (trap.effect === 'trap_hole' && stats.atk < 1000) return false;
+
   defSide.st[trapIdx] = null;
   defSide.gy.push(trap);
   if (typeof playSound === 'function') playSound('trap');
   logMsg('ARMADILHA ATIVADA: ' + trap.name + '!');
+
+  if (trap.effect === 'trap_hole') {
+    atkSide.gy.push(attacker);
+    atkSide.monsters[attackerSlot] = null;
+    if (typeof playSound === 'function') playSound('destroy');
+    logMsg('Buraco Armadilha destruiu ' + attacker.name + '!');
+    return true;
+  }
 
   if (trap.effect === 'mirror_force') {
     atkSide.monsters.forEach((m, i) => {
@@ -466,9 +606,8 @@ function triggerTrapOnAttack(defenderOwner, attackerOwner, attackerSlot) {
   }
 
   if (trap.effect === 'magic_cylinder') {
-    const stats = getEffectiveStats(attacker, attackerOwner);
     atkSide.lp = Math.max(0, atkSide.lp - stats.atk);
-    logMsg('Ataque negado! ' + (attackerOwner === 'player' ? 'Você' : 'Faraó IA') + ' sofreu ' + stats.atk + ' de dano!');
+    logMsg('Ataque negado! ' + getSideLabel(attackerOwner) + ' sofreu ' + stats.atk + ' de dano!');
     return true;
   }
 
@@ -529,7 +668,7 @@ function resolveAttack(atkOwner, atkSlot, defOwner, defSlot) {
         } else if (atkStats.atk < defStats.def) {
           const diff = defStats.def - atkStats.atk;
           atkSide.lp = Math.max(0, atkSide.lp - diff);
-          logMsg('Defesa sólida! ' + (atkOwner === 'player' ? 'Você' : 'Faraó IA') + ' sofreu ' + diff + ' de dano.');
+          logMsg('Defesa sólida! ' + getSideLabel(atkOwner) + ' sofreu ' + diff + ' de dano.');
         } else {
           logMsg('Empate na defesa! Nenhum monstro destruído.');
         }
@@ -567,7 +706,7 @@ function flipSummonMonster() {
 }
 
 function nextPhase() {
-  if (gameState.winner) return;
+  if (gameState.winner || gameState.discardMode) return;
   cancelSelection();
 
   gameState.phaseIndex++;
@@ -576,31 +715,55 @@ function nextPhase() {
     return;
   }
 
-  const phase = PHASES[gameState.phaseIndex];
-  if (phase === 'DRAW' && gameState.turn > 1) {
-    drawCard(gameState.turnOwner);
-  }
-
   renderAll();
   if (isAITurn()) scheduleAI();
 }
 
+function enforceHandLimitForAI(owner) {
+  const side = gameState[owner];
+  while (side.hand.length > 6) {
+    side.hand.sort((a, b) => (a.atk || 0) - (b.atk || 0));
+    const discarded = side.hand.shift();
+    side.gy.push(discarded);
+    logMsg('End Phase: ' + getSideLabel(owner) + ' descartou ' + discarded.name + ' (limite de 6 cartas).');
+  }
+}
+
 function endTurn() {
+  if (gameState.winner) return;
+  const activeOwner = gameState.turnOwner;
+  const activeSide = gameState[activeOwner];
+
+  if (activeSide.hand.length > 6) {
+    gameState.phaseIndex = PHASES.indexOf('END');
+    if (activeOwner === 'player' && !isAITurn()) {
+      gameState.discardMode = true;
+      openEndPhaseDiscardModal();
+      return;
+    } else {
+      enforceHandLimitForAI(activeOwner);
+    }
+  }
+
+  completeTurnSwitch();
+}
+
+function completeTurnSwitch() {
   gameState.turnOwner = gameState.turnOwner === 'player' ? 'opp' : 'player';
   if (gameState.turnOwner === 'player') gameState.turn++;
 
   gameState.phaseIndex = 0;
   gameState.normalSummonUsed = false;
 
-  const activeSide = gameState[gameState.turnOwner];
-  activeSide.monsters.forEach(m => {
+  const nextSide = gameState[gameState.turnOwner];
+  nextSide.monsters.forEach(m => {
     if (m) {
       m.hasAttacked = false;
       m.canChangePos = false;
     }
   });
 
-  drawCard(gameState.turnOwner);
+  drawCard(gameState.turnOwner, true);
   gameState.phaseIndex = 1;
   renderAll();
 
@@ -618,9 +781,47 @@ function isAITurn() {
   return gameState.mode === 'AIVAI' || (gameState.mode === 'PVE' && gameState.turnOwner === 'opp');
 }
 
-function openModal(title, desc, buttons) {
-  document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-desc').textContent = desc;
+function getCardTypeClass(card) {
+  if (card.type === 'spell') return 'spell';
+  if (card.type === 'trap') return 'trap';
+  if (card.subType === 'effect') return 'effect';
+  if (card.subType === 'fusion') return 'fusion';
+  return 'normal';
+}
+
+function openModal(title, desc, buttons, previewCard = null) {
+  const titleEl = document.getElementById('modal-title');
+  const descEl = document.getElementById('modal-desc');
+  const previewEl = document.getElementById('modal-card-preview');
+
+  if (previewCard) {
+    titleEl.style.display = 'none';
+    previewEl.style.display = 'flex';
+    previewEl.className = 'card-preview-frame ' + getCardTypeClass(previewCard);
+
+    const starsOrType = previewCard.type === 'monster'
+      ? '★'.repeat(Math.min(previewCard.level, 12))
+      : (previewCard.type === 'spell' ? '[CARTA MÁGICA]' : '[CARTA ARMADILHA]');
+
+    const footerText = previewCard.type === 'monster'
+      ? 'ATK/' + previewCard.atk + '  DEF/' + previewCard.def
+      : (previewCard.attr || 'EFEITO');
+
+    previewEl.innerHTML =
+      '<div class="preview-header"><span>' + previewCard.name + '</span><span>' + (previewCard.attr || '') + '</span></div>' +
+      '<div class="preview-stars">' + starsOrType + '</div>' +
+      '<div class="preview-art">' + (previewCard.icon || '𓂀') + '</div>' +
+      '<div class="preview-lore">' + previewCard.desc + '</div>' +
+      '<div class="preview-footer">' + footerText + '</div>';
+  } else {
+    titleEl.style.display = 'block';
+    titleEl.textContent = title;
+    previewEl.style.display = 'none';
+  }
+
+  descEl.style.display = desc ? 'block' : 'none';
+  descEl.textContent = desc;
+
   const box = document.getElementById('modal-buttons');
   box.innerHTML = '';
   buttons.forEach(b => {
@@ -635,8 +836,11 @@ function openModal(title, desc, buttons) {
 function openEndModal() {
   const playerWon = gameState.winner === 'player';
   if (typeof playSound === 'function') playSound(playerWon ? 'win' : 'lose');
-  const winText = playerWon ? 'Vitória do Duelista!' : 'Vitória do Faraó IA!';
-  openModal('Fim de Duelo', winText, [{ label: 'Jogar Novamente', action: initGame }]);
+  const winText = 'Vitória de ' + getSideLabel(gameState.winner) + '!';
+  openModal('Fim de Duelo', winText, [
+    { label: 'Revanche Rápida', action: initGame },
+    { label: 'Voltar ao Menu 1999', action: returnToMenu }
+  ]);
 }
 
 function closeModal() {
@@ -653,6 +857,7 @@ function renderAll() {
   animateLP('opp', gameState.opp.lp);
   animateLP('player', gameState.player.lp);
 
+  document.getElementById('opp-hand-count').textContent = gameState.opp.hand.length;
   document.getElementById('opp-deck-count').textContent = gameState.opp.deck.length;
   document.getElementById('opp-gy-count').textContent = gameState.opp.gy.length;
   document.getElementById('player-deck-count').textContent = gameState.player.deck.length;
@@ -668,7 +873,9 @@ function renderAll() {
   }
 
   document.getElementById('turn-num').textContent = gameState.turn;
-  document.getElementById('turn-owner').textContent = gameState.turnOwner === 'player' ? 'SEU TURNO' : 'TURNO IA';
+  document.getElementById('turn-owner').textContent = gameState.mode === 'AIVAI'
+    ? (gameState.turnOwner === 'player' ? 'TURNO IA 1' : 'TURNO IA 2')
+    : (gameState.turnOwner === 'player' ? 'SEU TURNO' : 'TURNO IA');
   document.getElementById('current-phase').textContent = PHASES[gameState.phaseIndex];
   document.getElementById('phase-bar').classList.toggle('opponent-turn', gameState.turnOwner === 'opp');
 
@@ -688,15 +895,16 @@ function renderAll() {
   document.getElementById('cancel-action-btn').style.display = (gameState.tributeRequired > 0 || gameState.selectedFieldSlot !== null) ? 'inline-block' : 'none';
 
   const fieldActions = document.getElementById('field-actions');
-  if (selMonster && gameState.turnOwner === 'player' && !isAITurn() && (phase === 'MAIN 1' || phase === 'MAIN 2')) {
+  if (selMonster && gameState.turnOwner === 'player' && !isAITurn()) {
     fieldActions.style.display = 'flex';
-    document.getElementById('flip-summon-btn').style.display = selMonster.faceDown ? 'inline-block' : 'none';
-    document.getElementById('change-pos-btn').style.display = !selMonster.faceDown ? 'inline-block' : 'none';
+    const isMain = (phase === 'MAIN 1' || phase === 'MAIN 2');
+    document.getElementById('flip-summon-btn').style.display = (isMain && selMonster.faceDown) ? 'inline-block' : 'none';
+    document.getElementById('change-pos-btn').style.display = (isMain && !selMonster.faceDown) ? 'inline-block' : 'none';
   } else {
     fieldActions.style.display = 'none';
   }
 
-  document.getElementById('next-phase-btn').disabled = isAITurn() || Boolean(gameState.winner);
+  document.getElementById('next-phase-btn').disabled = isAITurn() || Boolean(gameState.winner) || gameState.discardMode;
 }
 
 function renderST(elId, slots) {
@@ -748,13 +956,7 @@ function renderHand() {
 
   gameState.player.hand.forEach((card, idx) => {
     const div = document.createElement('div');
-    let typeClass = 'normal';
-    if (card.type === 'spell') typeClass = 'spell';
-    else if (card.type === 'trap') typeClass = 'trap';
-    else if (card.subType === 'effect') typeClass = 'effect';
-    else if (card.subType === 'fusion') typeClass = 'fusion';
-
-    div.className = 'hand-card ' + typeClass;
+    div.className = 'hand-card ' + getCardTypeClass(card);
     const badge = card.type === 'monster'
       ? '★' + card.level
       : (card.subType === 'fusion_spell' ? 'FUSÃO' : card.type.toUpperCase());
